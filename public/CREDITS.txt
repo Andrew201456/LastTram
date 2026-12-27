@@ -1,0 +1,136 @@
+LAST TRAM   /   SURVIVAL   /   3.1
+
+Character scan
+Infinite, 3D Head Scan by Lee Perry-Smith / Infinite-Realities
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+Asset source (mesh and maps)
+https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith
+Adapted with facial deformation, infected skin materials, animated jaw,
+equipment, custom body geometry and skeleton attachment. No endorsement implied.
+
+Photographic materials
+Poly Haven, CC0   https://polyhaven.com/license
+Rob Tuytel
+https://polyhaven.com/a/cobblestone_floor_08
+https://polyhaven.com/a/rough_plaster_brick_02
+https://polyhaven.com/a/rusty_metal_02
+colormass and Rico Cilliers
+https://polyhaven.com/a/denim_fabric_03
+Dario Barresi and Dimitrios Savva
+https://polyhaven.com/a/weathered_planks
+Amal Kumar
+https://polyhaven.com/a/concrete_debris
+https://polyhaven.com/a/broken_brick_wall
+
+Sound
+Custom Foley synthesis and generated sound effects edited and mixed for Last Tram.
+
+Godot 4.8 and third-party engine components
+See Godot-License.txt in the Windows distribution.
+
+Barlow Condensed and DM Mono
+See Barlow-LICENSE.txt and DM-LICENSE.txt in the Windows distribution or
+the fonts directory in the project.
+
+Human body source • MakeHuman hm08
+CC0, September 2020, as stated in the original OBJ header.
+Data Collection AB, Joel Palmius and Jonas Hauquier
+https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+Reposed, reshaped, cropped, triangulated and skinned. See tools/forge.
+
+Poly Haven • Added 3D models and textures • CC0 1.0
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+The models use source 1K maps. Blender conversion consolidates geometry,
+resets origins and decimates heavy pieces. The four texture sets are 2K.
+
+ammo_box.glb  |  DanKit  |  CC0
+https://polyhaven.com/a/ammo_box
+
+cardboard_box_01.glb  |  Rahul Chaudhary  |  CC0
+https://polyhaven.com/a/cardboard_box_01
+
+cement_bag.glb  |  PierreB3D  |  CC0
+https://polyhaven.com/a/cement_bag
+
+concrete_road_barrier_02.glb  |  Amal Kumar  |  CC0
+https://polyhaven.com/a/concrete_road_barrier_02
+
+covered_car.glb  |  MP  |  CC0
+https://polyhaven.com/a/covered_car
+
+fire_hydrant.glb  |  Gonçalo Felício  |  CC0
+https://polyhaven.com/a/fire_hydrant
+
+industrial_wall_lamp.glb  |  Kuutti Siitonen  |  CC0
+https://polyhaven.com/a/industrial_wall_lamp
+
+medical_box.glb  |  Ulan Cabanilla  |  CC0
+https://polyhaven.com/a/medical_box
+
+metal_trash_can.glb  |  GurJas Studios  |  CC0
+https://polyhaven.com/a/metal_trash_can
+
+old_military_crate.glb  |  Jack Mavar  |  CC0
+https://polyhaven.com/a/old_military_crate
+
+power_box_01.glb  |  Rico Cilliers, Yann Kervran  |  CC0
+https://polyhaven.com/a/power_box_01
+
+rusted_wheel_rim_01.glb  |  John Hutcheson  |  CC0
+https://polyhaven.com/a/rusted_wheel_rim_01
+
+street_lamp_02.glb  |  Josh Dean  |  CC0
+https://polyhaven.com/a/street_lamp_02
+
+trashbag.glb  |  Benny Weimer  |  CC0
+https://polyhaven.com/a/trashbag
+
+utility_box_01.glb  |  James Ray Cock  |  CC0
+https://polyhaven.com/a/utility_box_01
+
+wheelchair_01.glb  |  Garreth Dean  |  CC0
+https://polyhaven.com/a/wheelchair_01
+
+wooden_crate_01.glb  |  James Ray Cock  |  CC0
+https://polyhaven.com/a/wooden_crate_01
+
+worn_asphalt  |  Amal Kumar  |  CC0
+https://polyhaven.com/a/worn_asphalt
+
+cracked_concrete  |  Dimitrios Savva  |  CC0
+https://polyhaven.com/a/cracked_concrete
+
+fabric_leather_01  |  Rob Tuytel  |  CC0
+https://polyhaven.com/a/fabric_leather_01
+
+metal_plate_02  |  Rob Tuytel  |  CC0
+https://polyhaven.com/a/metal_plate_02
+
+K43, Operator, Saloon and Cinder are original Blender constructions for
+this project. No reference game assets are bundled. All external works
+retain the licenses and attributions stated above.
+
+New district details | Poly Haven CC0
+fern_02 | Rob Tuytel, Rico Cilliers | CC0
+https://polyhaven.com/a/fern_02
+jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0
+https://polyhaven.com/a/jacaranda_tree
+painted_wooden_bench | Kirill Sannikov | CC0
+https://polyhaven.com/a/painted_wooden_bench
+planter_box_02 | James Ray Cock | CC0
+https://polyhaven.com/a/planter_box_02
+shrub_02 | Rico Cilliers | CC0
+https://polyhaven.com/a/shrub_02
+weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0
+https://polyhaven.com/a/weed_plant_02
+wine_bottles_01 | Rico Cilliers, Jurita Burger | CC0
+https://polyhaven.com/a/wine_bottles_01
+
+Evacuation print texture, pbr/poster.png
+Created with OpenAI image generation for Last Tram.
+
+The browser distribution includes third-party notices at /NOTICES.txt.
+The CSV manifest lists source mesh triangles and desktop texture sizes.
+The web build downsizes textures and uses runtime mesh LODs.
