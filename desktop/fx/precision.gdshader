@@ -1,0 +1,108 @@
+shader_type spatial;
+render_mode cull_disabled;
+#include "res://fx/grain.gdshaderinc"
+uniform sampler2D weave:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D weave_n:repeat_enable,filter_linear_mipmap;
+uniform sampler2D steel:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D relief:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D leather:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D leather_n:repeat_enable,filter_linear_mipmap;
+uniform sampler2D pbr:repeat_enable,filter_linear_mipmap;
+uniform bool vehicle=false;
+uniform bool burned=false;
+uniform vec3 tint=vec3(1.);
+uniform float lens_scale=1.;
+varying vec3 local;
+varying vec3 normal;
+void vertex(){
+ local=VERTEX; normal=NORMAL;
+ vec4 q=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.);
+ if(!vehicle){q.xy*=lens_scale;q.z=mix(q.z,q.w,.97);}
+ POSITION=q;
+}
+void fragment(){
+ vec3 n=abs(normal);
+ vec2 p=n.x>.65?local.zy:(n.y>.65?local.xz:local.xy);
+ vec2 uv=p*(vehicle?.76:4.7);
+ float k=COLOR.a;
+ vec3 c=COLOR.rgb*COLOR.rgb;
+ float e=clamp(dot(NORMAL,VIEW),0.,1.);
+ float grazing=pow(1.-e,3.);
+ vec3 rust=texture(steel,uv).rgb;
+ vec3 packed_orm=texture(pbr,uv).rgb;
+ vec2 bump=texture(relief,uv).rg-.5;
+ float dev=grit(uv*28.);
+ float cut=smoothstep(.72,.93,grit(uv*vec2(4.,280.))*.6+.4*dev);
+ float dirt=fnoise(uv*2.);
+ float wet=smoothstep(.83,.94,grit(uv*92.)+.09*dev);
+ float rough=.35;
+ float metal=.0;
+ if(k<.22){
+  EMISSION=c*(vehicle?(burned?.07:.69):1.1);
+  rough=.28;
+ }else if(vehicle&&k<.32){
+  c*=vec3(.32,.45,.53);c+=vec3(.11,.145,.16)*grazing;
+  rough=.087+.15*dev;metal=.59;
+ }else if(k<.6){
+  vec3 fiber=texture(leather,uv*1.9).rgb;
+  c*=.53+fiber.r*1.27+.38*dev;
+  bump=texture(leather_n,uv*1.9).rg-.5;
+  rough=.42+.31*dirt;
+  if(!vehicle && k<.408){
+   vec2 st=p*3.4;
+   float mask=fnoise(st*3.8+vec2(.31,.1));
+   float patch=smoothstep(.494,.54,mask)+.46*smoothstep(.51,.55,fnoise(st*7.+8.));
+   c*=vec3(.39,.412,.398)+vec3(.53,.482,.4)*patch;
+   c*=.55+2.65*texture(weave,st).g;
+   c*=.77+.39*grit(st*6.+.9*grit(st*2.));
+   c+=.015*pow(grit(st*93.),3.);
+   bump=texture(weave_n,st).rg-.5;
+   rough=.51+.275*dev;
+  }
+ }else{
+  metal=smoothstep(.58,.93,k);
+  c*=.55+.72*dev+.57*rust.r;
+  c+=vec3(.13)*cut*metal+vec3(.039)*grazing;
+  rough=.21+.29*packed_orm.g+.24*(1.-metal);
+  if(vehicle&&k>.803&&k<.839){c*=tint;rough=.23+dev*.15;}
+ }
+ if(vehicle){
+  float grime=(1.-smoothstep(.15,.83,local.y))*.69+.38*dirt;
+  float scorch=burned?smoothstep(.08,.72,dirt*.61+abs(local.z)*.18-local.y*.09):.0;
+  c=mix(c,vec3(.105,.058,.032)*(.15+rust.r),grime*.61);
+  c*=1.-scorch*.87;
+  rough+=scorch*.35;
+ }
+ if(!vehicle){
+  float fiber=grit(UV*1380.);
+  if(k>.41 && k<.49){
+   float stitch=sin(UV.x*3900.)*sin(UV.y*4700.+sin(UV.x*890.));
+   c=c*(.48+.38*fiber+.19*stitch)+vec3(.004)*grazing;
+   rough=.61+.17*dev;
+   bump+=(vec2(stitch,fiber-.5))*.21;
+  }
+  if(k>.56 && k<.67){
+   c*=.53+.65*fiber; rough=.64+.18*fiber;
+   bump+=vec2(.13*(fiber-.5),.09*(dev-.5));
+  }
+  if(k>.69){
+   float printmask=smoothstep(.35,.68,dirt)*(.5+.5*cos(length(p*vec2(5200.,3700.))+.6*dev));
+   rough+=.078*printmask-.108*cut;
+   c+=vec3(.011*printmask+.012*fiber);
+  }
+  wet=smoothstep(.71,.97,wet)*smoothstep(.5,.8,dirt);
+ }
+ if(!vehicle){
+  vec2 spot=fract(p*157.)-.5;
+  float drop=(1.-smoothstep(.055,.185,length(spot*vec2(1.,.76))))*smoothstep(.4,.96,grit(floor(p*157.)));
+  bump+=spot*drop*1.9;
+  rough-=drop*.23;
+  c+=drop*.029;
+ }
+ c+=wet*.023;
+ ALBEDO=OUTPUT_IS_SRGB?sqrt(c):c;
+ AO=.44+.56*packed_orm.r;
+ METALLIC=metal;
+ ROUGHNESS=clamp(rough-wet*.26,.08,.92);
+ NORMAL=normalize(NORMAL+vec3(bump,0.)*(.46+.76*wet));
+}

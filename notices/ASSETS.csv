@@ -1,0 +1,53 @@
+Asset,Project path,Author,Source,License or origin,Texture resolution,Triangles before engine LOD,Processing
+Cinder,models/Cinder.glb,Last Tram,tools/forge/build.py,Original project geometry,shared 2K PBR,74846,Blender mesh construction and custom surface shaders
+K43,models/K43.glb,Last Tram,tools/forge/build.py,Original project geometry,shared 2K PBR,76028,Blender mesh construction and custom surface shaders
+Operator,models/Operator.glb,Last Tram,tools/forge/build.py,Original project geometry,shared 2K PBR,57296,Blender mesh construction and custom surface shaders
+Saloon,models/Saloon.glb,Last Tram,tools/forge/build.py,Original project geometry,shared 2K PBR,75270,Blender mesh construction and custom surface shaders
+ammo_box,models/ammo_box.glb,DanKit,https://polyhaven.com/a/ammo_box,CC0,1K source,4382,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+cardboard_box_01,models/cardboard_box_01.glb,Rahul Chaudhary,https://polyhaven.com/a/cardboard_box_01,CC0,1K source,16952,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+cement_bag,models/cement_bag.glb,PierreB3D,https://polyhaven.com/a/cement_bag,CC0,1K source,844,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+concrete_road_barrier_02,models/concrete_road_barrier_02.glb,Amal Kumar,https://polyhaven.com/a/concrete_road_barrier_02,CC0,1K source,23822,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+covered_car,models/covered_car.glb,MP,https://polyhaven.com/a/covered_car,CC0,1K source,12592,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+fern_02,models/fern_02.glb,"Rob Tuytel, Rico Cilliers",https://polyhaven.com/a/fern_02,CC0,1K source,784,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+fire_hydrant,models/fire_hydrant.glb,Gonçalo Felício,https://polyhaven.com/a/fire_hydrant,CC0,1K source,29999,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+industrial_wall_lamp,models/industrial_wall_lamp.glb,Kuutti Siitonen,https://polyhaven.com/a/industrial_wall_lamp,CC0,1K source,4446,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+jacaranda_tree,models/jacaranda_tree.glb,"Rob Tuytel, Rico Cilliers",https://polyhaven.com/a/jacaranda_tree,CC0,1K source,68691,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+medical_box,models/medical_box.glb,Ulan Cabanilla,https://polyhaven.com/a/medical_box,CC0,1K source,3718,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+metal_trash_can,models/metal_trash_can.glb,GurJas Studios,https://polyhaven.com/a/metal_trash_can,CC0,1K source,13960,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+old_military_crate,models/old_military_crate.glb,Jack Mavar,https://polyhaven.com/a/old_military_crate,CC0,1K source,20952,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+painted_wooden_bench,models/painted_wooden_bench.glb,Kirill Sannikov,https://polyhaven.com/a/painted_wooden_bench,CC0,1K source,630,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+planter_box_02,models/planter_box_02.glb,James Ray Cock,https://polyhaven.com/a/planter_box_02,CC0,1K source,10944,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+power_box_01,models/power_box_01.glb,"Rico Cilliers, Yann Kervran",https://polyhaven.com/a/power_box_01,CC0,1K source,21272,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+rusted_wheel_rim_01,models/rusted_wheel_rim_01.glb,John Hutcheson,https://polyhaven.com/a/rusted_wheel_rim_01,CC0,1K source,16440,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+shrub_02,models/shrub_02.glb,Rico Cilliers,https://polyhaven.com/a/shrub_02,CC0,1K source,5242,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+street_lamp_02,models/street_lamp_02.glb,Josh Dean,https://polyhaven.com/a/street_lamp_02,CC0,1K source,20338,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+trashbag,models/trashbag.glb,Benny Weimer,https://polyhaven.com/a/trashbag,CC0,1K source,4482,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+utility_box_01,models/utility_box_01.glb,James Ray Cock,https://polyhaven.com/a/utility_box_01,CC0,1K source,4404,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+weed_plant_02,models/weed_plant_02.glb,"Rob Tuytel, Rico Cilliers",https://polyhaven.com/a/weed_plant_02,CC0,1K source,2967,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+wheelchair_01,models/wheelchair_01.glb,Garreth Dean,https://polyhaven.com/a/wheelchair_01,CC0,1K source,30000,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+wine_bottles_01,models/wine_bottles_01.glb,"Rico Cilliers, Jurita Burger",https://polyhaven.com/a/wine_bottles_01,CC0,1K source,7720,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+wooden_crate_01,models/wooden_crate_01.glb,James Ray Cock,https://polyhaven.com/a/wooden_crate_01,CC0,1K source,6576,"Blender GLB conversion, origins normalized, selection and geometry budget, Godot LOD import"
+cobblestone_floor_08,pbr/road_*.jpg,Rob Tuytel,https://polyhaven.com/a/cobblestone_floor_08,CC0,4096 x 4096,,"Albedo, normals and surface maps, shader blending"
+rough_plaster_brick_02,pbr/wall_*.jpg,Rob Tuytel,https://polyhaven.com/a/rough_plaster_brick_02,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+rusty_metal_02,pbr/wear_*.jpg,Rob Tuytel,https://polyhaven.com/a/rusty_metal_02,CC0,1024 x 1024,,"Albedo, normals and surface maps, shader blending"
+denim_fabric_03,pbr/cloth_*.jpg,"colormass, Rico Cilliers",https://polyhaven.com/a/denim_fabric_03,CC0,1024 x 1022,,"Albedo, normals and surface maps, shader blending"
+weathered_planks,pbr/wood_*.jpg,"Dario Barresi, Dimitrios Savva",https://polyhaven.com/a/weathered_planks,CC0,1024 x 1024,,"Albedo, normals and surface maps, shader blending"
+concrete_debris,pbr/stone_*.jpg,Amal Kumar,https://polyhaven.com/a/concrete_debris,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+broken_brick_wall,pbr/brick_*.jpg,Amal Kumar,https://polyhaven.com/a/broken_brick_wall,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+cracked_concrete,pbr/cracked_concrete_*.jpg,Dimitrios Savva,https://polyhaven.com/a/cracked_concrete,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+worn_asphalt,pbr/worn_asphalt_*.jpg,Amal Kumar,https://polyhaven.com/a/worn_asphalt,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+fabric_leather_01,pbr/fabric_leather_01_*.jpg,Rob Tuytel,https://polyhaven.com/a/fabric_leather_01,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+metal_plate_02,pbr/metal_plate_02_*.jpg,Rob Tuytel,https://polyhaven.com/a/metal_plate_02,CC0,2048 x 2048,,"Albedo, normals and surface maps, shader blending"
+Infinite,pbr/LeePerrySmith.glb,Lee Perry-Smith / Infinite-Realities,https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith,CC BY 3.0,"(1024, 1024)",17684,"Face shading, deformation, attachment to skeleton"
+hm08,models/ward.bin,"Data Collection AB, Joel Palmius and Jonas Hauquier",https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj,CC0,shared cloth,18300,"Repose, skin weights and clothing variation"
+Evacuation print,pbr/poster.png,Last Tram / OpenAI Image Generation,Original generated print,Project artwork,1024 x 1536,,In-world paper surface texture
+Guard,models/Guard.glb,MakeHuman / Last Tram,https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj,CC0 base mesh and original project accessories,shared surface maps,44068,"First person hand and forearm fitting, skinning, finger articulation"
+Ranger,models/Ranger.glb,MakeHuman / Last Tram,https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj,CC0 base mesh and original project accessories,shared surface maps,44068,"First person hand and forearm fitting, skinning, finger articulation"
+Kit,models/Kit.glb,Last Tram,Blender,Project geometry,shared surface maps,24536,Blender export and custom in-engine materials
+Nova,models/Nova.glb,Last Tram,Blender,Project geometry,shared surface maps,27816,Blender export and custom in-engine materials
+Mouth,models/Mouth.glb,Last Tram,Blender,Project geometry,shared surface maps,4076,Blender export and custom in-engine materials
+Civil,models/Civil*.bin,MakeHuman and Last Tram,tools/forge/outbreak.py,CC0 base mesh adapted for Last Tram,shared PBR,,Skinned enemy variants
+Walker,models/Walker.glb,MakeHuman and Last Tram,https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj,CC0 base mesh + user reference images,2 x 1254x1254 and shared normal/ARM maps,86912,Blender skinned GLB with separate UV sets and jaw shape
+WalkerMid,models/WalkerMid.glb,MakeHuman and Last Tram,https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj,CC0 base mesh + user reference images,2 x 1254x1254 and shared normal/ARM maps,21728,Blender skinned GLB with separate UV sets and jaw shape
+Kloppenheim 07 Pure Sky,pbr/kloppenheim_07_puresky.hdr,Greg Zaal and Jarod Guest,https://polyhaven.com/a/kloppenheim_07_puresky,CC0,2K,,Sky and reflections
+Retargeted clips,models/performances.bin,CMU Graphics Lab / Bruce Hahne,https://github.com/una-dinosauria/cmu-mocap,Free for commercial use,,,Seven clips. See CREDITS.txt

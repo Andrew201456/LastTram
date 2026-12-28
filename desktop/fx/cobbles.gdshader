@@ -1,0 +1,50 @@
+shader_type spatial;
+#include "res://fx/grain.gdshaderinc"
+uniform sampler2D diffuse:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D relief:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D orm:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D damage:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D shattered:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D tarmac_diff:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D tarmac_nor_gl:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D tarmac_height:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D tarmac_arm:repeat_enable,filter_linear_mipmap_anisotropic;
+varying vec3 position;
+void vertex(){position=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+ vec2 p=position.xz;
+ vec2 uv=p/3.18;
+ float turn=smoothstep(.435,.56,fnoise(p*.27+3.4));
+ vec2 alt=vec2(uv.y,-uv.x)*1.21;
+ vec3 packed=texture(orm,uv).rgb;
+ float breaks=fnoise(.41*p+63.)+.115*grit(p*16.);
+ float broken=smoothstep(.64,.74,breaks);
+ vec2 rubble_uv=p*.37;
+ vec3 base=mix(texture(diffuse,uv).rgb,texture(diffuse,alt).rgb,turn);
+ packed=mix(packed,texture(orm,alt).rgb,turn);
+ vec3 stone=mix(base,texture(damage,rubble_uv).rgb,broken);
+ vec2 rt=texture(relief,alt).rg;
+ vec2 shape=mix(mix(texture(relief,uv).rg,vec2(1.-rt.g,rt.r),turn),texture(shattered,rubble_uv).rg,broken)*2.-1.;
+ vec2 auv=p*.358;
+ float grain=texture(tarmac_height,auv).r;
+ float lane=smoothstep(2.84,3.22,abs(p.x)+.62*(breaks-.51)+.39*(grain-.43));
+ float tarmac=max(lane,smoothstep(.658,.79,breaks*.82+grain*.27))*(1.-.81*broken);
+ float tread=abs(abs(abs(p.x)-5.9)-.83);
+ float tyre=1.-smoothstep(.068,.206,tread+grit(vec2(p.x*11.,p.y*.41))*.1);
+ vec3 asphalt=texture(tarmac_diff,auv).rgb*(.64+.47*grit(.77*p))*(1.-.35*tyre);
+ stone=mix(stone,asphalt,tarmac);
+ shape=mix(shape,texture(tarmac_nor_gl,auv).rg*2.-1.,tarmac);
+ packed=mix(packed,texture(tarmac_arm,auv).rgb,tarmac);
+ float pool=smoothstep(.385,.555,fnoise(p*.35)+.14*(1.-packed.r)+.04*grit(p*18.))*(1.-.77*broken);
+ pool=max(pool,smoothstep(8.13,8.91,abs(p.x))*(1.-smoothstep(8.96,9.23,abs(p.x)))*.9);
+ float tracks=1.-smoothstep(.056,.2,abs(abs(p.x)-1.65));
+ vec2 drop=fract(p*2.7)-.5;
+ float wave=fract(TIME*1.89+hash2(floor(p*2.7))*14.);
+ float ring=sin((length(drop)-wave*.41)*87.)*(1.-smoothstep(.0,.11,abs(length(drop)-wave*.41)))*(1.-wave);
+ vec2 slope=-shape*mix(.79,.032,pool)+drop*ring*.18+vec2(.02,-.018)*(grit(p*19.+TIME*2.)-.5);
+ NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(slope.x,1.,-slope.y));
+ ALBEDO=stone*(1.-pool*.39)*(.52+.47*grit(p*.58))*(1.-.22*tracks);
+ ROUGHNESS=mix(.14+packed.g*.39,.062,pool);
+ SPECULAR=.56+.2*pool;
+ AO=packed.r;
+}
