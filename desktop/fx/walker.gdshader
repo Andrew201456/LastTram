@@ -46,9 +46,17 @@ void fragment(){
  col*=mix(vec3(.84,.9,.86),vec3(.39,.30,.32),damage);
  col=mix(col,col.r*vec3(.48,.044,.032),damage*(1.-lid)*.9);
  col*=1.-.28*smoothstep(.42,.79,rot)*(1.-head);
+ // Offset grime and soaked seams per outfit without repeating on the eyes.
+ float scuff=smoothstep(.52,.74,.57*rot+.43*blotch);
+ float stain=smoothstep(.47,.67,blotch+.09*rot);
+ float seam=grit(uv*vec2(180.,46.)+seed);
+ col=mix(col,vec3(dot(col,vec3(.27,.58,.15))),.19);
+ col*=mix(vec3(1.),vec3(.45,.31,.25),cloth*scuff);
+ col*=1.-.25*stain*seam;
+ col=mix(col,vec3(.086,.024,.016),.43*scuff*(1.-cloth)*(1.-lid));
  col+=.048*lid*vec3(.8,.9,1.);
  ALBEDO=mix(col,vec3(.11,.009,.006),hit*.84);
- ROUGHNESS=mix(mix(.49,.26,lid),.32+.35*arm.g,cloth)-hit*.12;
+ ROUGHNESS=mix(mix(.49,.26,lid),.48+.34*arm.g-.14*stain,cloth)-hit*.12;
  SPECULAR=.27+.15*lid;
  AO=mix(.98,.65+.35*arm.r,cloth);
  NORMAL_MAP=vec3(.5+.5*mix(pores*.32,fiber*.29,cloth),1.);

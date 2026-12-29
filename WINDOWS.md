@@ -17,6 +17,16 @@ The menu footer shows the running version.
 * 6.1.0 adds offline startup, automatic checking, staged updates and recovery.
 * 6.1.1 displays the running build on F8 and excludes dead enemies from the active counter.
 
+* 6.2.0 adds overcast lighting, a tessellated wet street, planar reflections,
+  illuminated windows, roof details and foliage. K-43 has a raised sight guard
+  and revised shoulder position. Both sets of sleeves react to movement and
+  wind. Two infected variants wear rigged plates. These are cosmetic.
+  To dive, sprint forward, jump and press crouch in the air. Hold crouch to
+  slide on landing. All three actions follow your current key bindings.
+  Choose Settings → Lighting to switch back to Night. Medium or above
+  enables planar reflections and directional shadows. High adds searchlight
+  shadows. The OpenGL fallback integrates shafts against the depth buffer.
+
 ## Maintaining the channel
 
 The desktop directory contains game scripts, scenes, shaders and tests.

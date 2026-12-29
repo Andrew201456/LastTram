@@ -55,7 +55,13 @@ func update(z,dt,d):
 	var relax=(1.-striking)*(1.-blend)
 	for j in [6,10]:
 		var drop=(.44+.065*sin(z.phase+j))*(.91+.2*z.quirk)*relax
-		sk.set_bone_pose_rotation(j,Quaternion(Vector3.RIGHT,drop)*sk.get_bone_pose_rotation(j))
+		var side=1. if j==6 else -1.
+		var loose=sin(z.phase+j+z.serial)
+		var upper=Quaternion(Vector3.RIGHT,drop+.108*relax*sin(j+z.quirk*14.))*sk.get_bone_pose_rotation(j)
+		var hang=Quaternion.from_euler(Vector3(-.26+.16*loose,.034*side,side*(.14+.089*loose)))
+		sk.set_bone_pose_rotation(j,upper.slerp(hang,relax*.57))
+		var bent=Quaternion.from_euler(Vector3(-.23-.13*loose,side*.11,-.138*side))
+		sk.set_bone_pose_rotation(j+1,sk.get_bone_pose_rotation(j+1).slerp(bent,relax*.47))
 	if blend>.0005:
 		for k in ID.size():live.track_set_key_value(k,0,sk.get_bone_pose_rotation(ID[k]))
 		graph.set("parameters/Extend/blend_amount",blend*.93)
@@ -72,7 +78,11 @@ func update(z,dt,d):
 	for j in [1,2,3]:
 		var delta=Vector3(.3*limp,.2*lean+.018*sin(time*2.3),lean+.018*sin(phase)+sign_leg*limp)
 		if j==3:delta=Vector3(.115*glitch,.077*sin(time*1.52)+.088*glitch,-2.36*lean+.134*glitch)
-		if j==2:delta*=.54
+		if j==2:
+			delta*=.54
+			delta.x+=relax*(.084+z.quirk*.095)
+			delta.z+=relax*(.103*sin(z.quirk*23.+.6)+.041*sin(phase))
+		if j==3:delta.x-=relax*.067
 		sk.set_bone_pose_rotation(j,sk.get_bone_pose_rotation(j)*Quaternion.from_euler(delta))
 	if injured>=13:
 		var j=14 if injured<16 else 17

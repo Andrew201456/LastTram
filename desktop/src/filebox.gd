@@ -2,9 +2,9 @@ extends RefCounted
 const SAVE="user://survival07.json"
 const PREF="user://options.json"
 const BINDS={"Forward":KEY_W,"Reverse":KEY_S,"Strafe left":KEY_A,"Strafe right":KEY_D,"Sprint":KEY_SHIFT,"Crouch":KEY_CTRL,"Jump":KEY_SPACE,"Fire":-1,"Aim":-2,"Reload":KEY_R,"Rifle":KEY_1,"Pistol":KEY_2,"Strike":KEY_V,"Lamp":KEY_F,"Interact":KEY_E,"Bandage":KEY_H,"Map":KEY_M,"Inspect":KEY_I}
-const RANGE={"Sensitivity":[1,12],"Audio":[0,10],"Graphics":[0,4],"Lamp power":[1,9],"Lightning":[0,1],"Camera sway":[0,1],"Fullscreen":[0,1],"FOV":[60,95],"Resolution":[0,3]}
+const RANGE={"Sensitivity":[1,12],"Audio":[0,10],"Graphics":[0,4],"Lamp power":[1,9],"Lightning":[0,1],"Camera sway":[0,1],"Fullscreen":[0,1],"FOV":[60,95],"Resolution":[0,3],"Lighting":[0,1]}
 var commands=BINDS.duplicate()
-var opts={"Sensitivity":5,"Audio":7,"Graphics":2,"Lamp power":5,"Lightning":1,"Camera sway":1,"Fullscreen":0 if OS.has_feature("web") else 1,"FOV":72,"Resolution":0}
+var opts={"Sensitivity":5,"Audio":7,"Graphics":2,"Lamp power":5,"Lightning":1,"Camera sway":1,"Fullscreen":0 if OS.has_feature("web") else 1,"FOV":72,"Resolution":0,"Lighting":1}
 func fetch(path):
 	if !FileAccess.file_exists(path):return {}
 	var f=FileAccess.open(path,FileAccess.READ)

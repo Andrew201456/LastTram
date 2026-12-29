@@ -13,6 +13,31 @@ var time=0.
 var lens=CameraAttributesPractical.new()
 var high=false
 var lowfog=[]
+var daylight=true
+var streaks=CPUParticles3D.new()
+func lighting(day):
+	daylight=day
+	sky_mat.set_shader_parameter("daylight",day)
+	moon.rotation_degrees=Vector3(-43,151,0) if day else Vector3(-36,146,0)
+	moon.light_color=Color("fff6e8" if day else "b1d6ff")
+	world.fog_light_color=Color("acb7b7" if day else "69879f")
+	world.fog_light_energy=.79 if day else .58
+	moon.light_specular=.28 if day else .85
+	world.tonemap_exposure=(.89 if strong else .82) if day else (.98 if strong else .92)
+	world.ambient_light_color=Color("a8b1b2" if day else "90adcf")
+	world.ambient_light_energy=(.72 if strong else .61) if day else (.66 if strong else .63)
+	world.fog_density*=1.04 if day else 1.
+	if strong:world.volumetric_fog_albedo=Color("dad8c9" if day else "b3c1d9")
+func wind(cam,velocity,shelter,dive):
+	streaks.visible=shelter>.5 and splash.emitting
+	if !streaks.visible:return
+	streaks.global_position=cam.global_position
+	var flow=drops.direction.normalized()*16.-velocity
+	var rush=clampf(velocity.length()*.1+dive,.0,1.)
+	streaks.direction=flow.normalized()
+	streaks.initial_velocity_min=.88*flow.length()
+	streaks.initial_velocity_max=1.1*flow.length()
+	streaks.mesh.size.y=.109+.245*rush
 func focus(title):
 	lens.dof_blur_far_enabled=high and title
 
@@ -111,6 +136,19 @@ func setup(cam):
 	var rain=ShaderMaterial.new()
 	rain.shader=preload("res://fx/drizzle.gdshader")
 	drops.material_override=rain
+	add_child(streaks)
+	streaks.lifetime=.32
+	streaks.amount=190
+	streaks.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	streaks.emission_box_extents=Vector3(3.8,2.9,3.8)
+	streaks.gravity=Vector3.ZERO
+	streaks.local_coords=true
+	streaks.spread=2.
+	streaks.mesh=BoxMesh.new()
+	streaks.mesh.size=Vector3(.002,.17,.002)
+	streaks.particle_flag_align_y=true
+	streaks.material_override=rain
+	streaks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(splash)
 	splash.lifetime=.218
 	splash.amount=460
@@ -155,6 +193,13 @@ func quality(n):
 	get_viewport().msaa_3d=Viewport.MSAA_4X if n==4 else (Viewport.MSAA_2X if !strong and n==3 else Viewport.MSAA_DISABLED)
 	get_viewport().mesh_lod_threshold=[3.,2.,1.35,1.,.75][n]
 	moon.shadow_enabled=n>=1
+	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if n>=3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.shadow_normal_bias=.58
+	moon.directional_shadow_split_1=.095
+	moon.directional_shadow_split_2=.26
+	moon.directional_shadow_split_3=.54
+	streaks.amount=[16,115,187,226,274][n]
+	streaks.emitting=n>=1
 	moon.directional_shadow_max_distance=[18,26,38,53,66][n]
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
@@ -174,7 +219,7 @@ func update(dt,cam,reduce):
 	flash=maxf(0.,flash-dt)
 	var energy=0.
 	if flash>0 and !reduce:energy=smoothstep(.04,.33,flash)*(.36 if flash>.31 and flash<.43 else 1.)
-	moon.light_energy=1.49+energy*3.71
+	moon.light_energy=(1.23 if daylight else 1.49)+energy*3.71
 	if !is_equal_approx(energy,last_energy):
 		sky_mat.set_shader_parameter("flash",energy)
 		last_energy=energy

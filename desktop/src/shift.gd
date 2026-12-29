@@ -64,6 +64,7 @@ var spray=[]
 var ambient=[]
 var edge=ColorRect.new()
 var last_noise=0.
+var dive=0.
 var slide=0.
 var slide_dir=Vector3.ZERO
 var slide_cooldown=0.
@@ -124,6 +125,7 @@ func initialize():
 	street.build()
 	add_child(weather)
 	weather.setup(eye)
+	street.pools.prepare(street,eye)
 	Hostile.prepare()
 	eye.add_child(arms)
 	arms.mount(self)
@@ -201,6 +203,7 @@ func options(first=false):
 	var config=files.opts
 	AudioServer.set_bus_volume_db(0,linear_to_db(config.Audio*.097))
 	weather.quality(config.Graphics)
+	weather.lighting(config.Lighting==1)
 	weather.focus(mode in ["Terminal","Confirm","Lost"])
 	street.quality(config.Graphics,weather.strong)
 	beam.light_energy=config["Lamp power"]*.92
@@ -293,6 +296,7 @@ func spawn(p,rush,n=-1):
 	crowd.append(e)
 	return e
 func start(resume=false):
+	dive=0.
 	slide=0.
 	slide_cooldown=0.
 	quake=0.
@@ -603,6 +607,15 @@ func controller(dt):
 	slide_cooldown=maxf(0.,slide_cooldown-dt)
 	slide=maxf(0.,slide-dt)
 	var momentum=Vector3(hero.velocity.x,0,hero.velocity.z)
+	dive=maxf(0.,dive-dt)
+	# Sprint, jump and tuck in midair to commit to a short forward dive.
+	if duck and !low and !hero.is_on_floor() and held("Sprint") and held("Forward") and momentum.length()>4.6 and slide_cooldown<=0. and stamina>=12.:
+		dive=.48
+		slide_cooldown=1.5
+		slide_dir=momentum.normalized()
+		hero.velocity=slide_dir*8.15+Vector3.DOWN*1.5
+		stamina-=12.
+		play("cloth",-6,.84)
 	if duck and !low and hero.is_on_floor() and held("Sprint") and slide_cooldown<=0. and momentum.length()>5. and stamina>=12.:
 		slide=.58
 		slide_cooldown=1.5
@@ -620,6 +633,7 @@ func controller(dt):
 	stamina=clampf(stamina+dt*(-12. if run else (0. if held("Sprint") else 17.)),0.,100.)
 	var speed=1.66 if low else (6.34 if run else (2.31 if held("Aim") else 3.97))
 	var wish=hero.basis*stick*speed
+	if dive>0.:wish=slide_dir*7.65
 	if slide>0.:
 		wish=slide_dir*lerpf(2.,8.35,smoothstep(.0,.54,slide))+hero.basis*stick*.57
 	var accel=(32 if hero.is_on_floor() else 9)*dt
@@ -627,6 +641,9 @@ func controller(dt):
 	hero.velocity.z=move_toward(hero.velocity.z,wish.z,accel)
 	hero.velocity.y-=dt*13.8
 	hero.move_and_slide()
+	if dive>0. and (hero.is_on_wall() or hero.is_on_floor()):
+		dive=0.
+		if duck and !hero.is_on_wall():slide=.33
 	var pace=Vector2(hero.velocity.x,hero.velocity.z).length() if hero.is_on_floor() else .0
 	var old=floori(walk/PI)
 	walk+=dt*pace*1.83
@@ -640,6 +657,7 @@ func controller(dt):
 	sprint_blend=move_toward(sprint_blend,1. if run or slide>0 else 0.,dt*4.)
 	bank=lerpf(bank,-stick.x*(.043 if run else .023)-.061*sin(PI*slide/.58),1.-exp(-dt*9.))
 	quake=move_toward(quake,0.,dt*1.68)
+	eye.rotation.z+=sway*.104*sin(PI*dive/.48)
 	eye.rotation.z+=sway*(bank+quake*.023*sin(minutes*59.))*(1.-arms.weight*.87)
 	eye.rotation.x+=sway*(.026*quake*sin(minutes*82.)-.43*arms.land+.007*motion.y)*(.99-.84*arms.weight)
 	eye.position.y-=.088*sin(PI*slide/.58)
@@ -746,6 +764,8 @@ func _process(dt):
 		street.car.position.z=-64.-minf(4.05,stamp*stamp*.27)
 		eye.look_at(street.car.position+Vector3.UP*1.68)
 		if stamp>4.:state("Won")
+	weather.wind(eye,hero.velocity,wind_mix,slide+dive)
+	street.pools.refresh(dt,eye)
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="Street":state("Break")
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():shutdown()

@@ -9,10 +9,29 @@ uniform sampler2D tarmac_diff:source_color,repeat_enable,filter_linear_mipmap_an
 uniform sampler2D tarmac_nor_gl:repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D tarmac_height:repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D tarmac_arm:repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D road_height:repeat_disable,filter_linear_mipmap;
+uniform sampler2D reflection:repeat_disable,filter_linear;
+uniform mat4 reflected_camera;
+uniform bool reflecting=false;
+uniform bool detailed=false;
 varying vec3 position;
-void vertex(){position=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+float bed(vec2 p){
+ return textureLod(road_height,(p+vec2(47.,87.5))/vec2(94.,117.),0.).r;
+}
+void vertex(){
+ position=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ float h=bed(position.xz);
+ // Water settles on a common plane. Limit relief under track caps and paint.
+ float lift=clamp((h-.46)*.061,-.002,.013);
+ VERTEX.y=lift*(.38+.62*smoothstep(2.6,3.8,abs(position.x)));
+ position.y+=VERTEX.y;
+}
 void fragment(){
  vec2 p=position.xz;
+ vec3 eye=CAMERA_POSITION_WORLD-position;
+ float near_detail=1.-smoothstep(4.,13.,length(eye));
+ float height=bed(p);
+ vec2 grad=vec2(bed(p+vec2(.125,0.))-bed(p-vec2(.125,0.)),bed(p+vec2(0.,.125))-bed(p-vec2(0.,.125)))*.244;
  vec2 uv=p/3.18;
  float turn=smoothstep(.435,.56,fnoise(p*.27+3.4));
  vec2 alt=vec2(uv.y,-uv.x)*1.21;
@@ -27,6 +46,10 @@ void fragment(){
  vec2 shape=mix(mix(texture(relief,uv).rg,vec2(1.-rt.g,rt.r),turn),texture(shattered,rubble_uv).rg,broken)*2.-1.;
  vec2 auv=p*.358;
  float grain=texture(tarmac_height,auv).r;
+ if(detailed && near_detail>0.){
+  vec2 slope_view=eye.xz/max(abs(eye.y),.28*length(eye));
+  auv+=slope_view*(grain-.47)*.006*near_detail;
+ }
  float lane=smoothstep(2.84,3.22,abs(p.x)+.62*(breaks-.51)+.39*(grain-.43));
  float tarmac=max(lane,smoothstep(.658,.79,breaks*.82+grain*.27))*(1.-.81*broken);
  float tread=abs(abs(abs(p.x)-5.9)-.83);
@@ -35,16 +58,29 @@ void fragment(){
  stone=mix(stone,asphalt,tarmac);
  shape=mix(shape,texture(tarmac_nor_gl,auv).rg*2.-1.,tarmac);
  packed=mix(packed,texture(tarmac_arm,auv).rgb,tarmac);
- float pool=smoothstep(.385,.555,fnoise(p*.35)+.14*(1.-packed.r)+.04*grit(p*18.))*(1.-.77*broken);
+ float pool=(1.-smoothstep(.415,.488,height+.068*(grit(p*6.)-.5)+.058*(packed.r-.9)))*(1.-.77*broken);
  pool=max(pool,smoothstep(8.13,8.91,abs(p.x))*(1.-smoothstep(8.96,9.23,abs(p.x)))*.9);
  float tracks=1.-smoothstep(.056,.2,abs(abs(p.x)-1.65));
  vec2 drop=fract(p*2.7)-.5;
  float wave=fract(TIME*1.89+hash2(floor(p*2.7))*14.);
  float ring=sin((length(drop)-wave*.41)*87.)*(1.-smoothstep(.0,.11,abs(length(drop)-wave*.41)))*(1.-wave);
  vec2 slope=-shape*mix(.79,.032,pool)+drop*ring*.18+vec2(.02,-.018)*(grit(p*19.+TIME*2.)-.5);
- NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(slope.x,1.,-slope.y));
+ vec3 local_normal=normalize(vec3(slope.x,1.,-slope.y)-vec3(grad.x,0.,grad.y)*(1.-pool));
+ NORMAL=normalize(mat3(VIEW_MATRIX)*local_normal);
  ALBEDO=stone*(1.-pool*.39)*(.52+.47*grit(p*.58))*(1.-.22*tracks);
  ROUGHNESS=mix(.14+packed.g*.39,.062,pool);
- SPECULAR=.56+.2*pool;
- AO=packed.r;
+ SPECULAR=.41+.11*pool;
+ AO=packed.r*(1.-.24*(1.-grain)*tarmac);
+ if(reflecting){
+  vec4 q=reflected_camera*vec4(position.x,0.,position.z,1.);
+  vec2 tc=q.xy/max(q.w,.001)*vec2(.5,-.5)+.5;
+  tc+=vec2(slope.x,slope.y)*vec2(.089,.12);
+  float edge=min(min(tc.x,1.-tc.x),min(tc.y,1.-tc.y));
+  float fresnel=pow(1.-clamp(dot(normalize(eye),local_normal),0.,1.),3.);
+  float film=pool*smoothstep(.002,.045,edge)*(.39+.48*fresnel)*step(.1,q.w);
+  vec3 city=texture(reflection,tc).rgb;
+  ALBEDO*=1.-film*.78;
+  SPECULAR*=1.-film*.9;
+  EMISSION=city*film;
+ }
 }

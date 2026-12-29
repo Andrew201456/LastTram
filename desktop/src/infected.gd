@@ -47,7 +47,7 @@ static func prepare():
 		mat.set_shader_parameter("cloth_p",preload("res://pbr/cloth_arm.jpg"))
 		mat.set_shader_parameter("relief",preload("res://pbr/Infinite-Level_02_Tangent_SmoothUV.jpg"))
 		mat.set_shader_parameter("profile",float(k))
-		mat.set_shader_parameter("jacket",Color(["d3d9cd","935954","7897ab","65848a","cfb797","847061","a7bbc2","737055"][k]))
+		mat.set_shader_parameter("jacket",Color(["948981","694946","77736c","484c4a","b4a694","76685c","69716a","605d4c"][k]))
 		coats.append(mat)
 		faces.append(mat)
 	walker.free()
@@ -72,6 +72,7 @@ var serial_kind=0
 var impact_timer=.0
 var head_model
 var irises
+var armour
 var equipment
 var breathing=0.
 var injury=0.
@@ -251,6 +252,7 @@ func spawn(world,p,n,rush):
 	footing.material_override=ShaderMaterial.new()
 	footing.material_override.shader=preload("res://fx/grounding.gdshader")
 	add_child(footing)
+	if serial_kind in [3,7]:armour=preload("res://src/armour.gd").fit(bones,binding)
 	if serial_kind in [4,5,6]:
 		var socket=BoneAttachment3D.new()
 		bones.add_child(socket)

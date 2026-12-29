@@ -45,6 +45,7 @@ var right
 var frontmat=preload("res://src/finish.gd").coating()
 var glass=ShaderMaterial.new()
 var rigs=[]
+var jackets=[]
 var dials=[]
 var crystal=ShaderMaterial.new()
 var clock_reload=0.
@@ -149,6 +150,23 @@ func reset():
 	buck=0.
 	weight=0.
 	for i in 2:parts[i].visible=i==slot
+func shroud(weapon):
+	# Form a chamfered protective rim around the original optic and its glass.
+	var f=Form.new()
+	var path=[Vector2(-.04,-.026),Vector2(-.04,.023),Vector2(-.034,.036),Vector2(-.025,.041),Vector2(.025,.041),Vector2(.034,.036),Vector2(.04,.023),Vector2(.04,-.026)]
+	for j in path.size()-1:
+		var a=Vector3(path[j].x,path[j].y+.068,-.142)
+		var b=Vector3(path[j+1].x,path[j+1].y+.068,-.142)
+		f.bar(a,b,.0078,"373734",.87)
+		f.bar(a+Vector3.BACK*.0039,b+Vector3.BACK*.0039,.0016,"6d695e",.94)
+		for n in 4:f.bar(a-Vector3.BACK*(.0075*n+.0075),b-Vector3.BACK*(.0075*n+.0075),.008,"282825",.84)
+	for sign_side in [-1,1]:
+		var pin=Vector3(sign_side*.035,.048,-.079)
+		f.drum(pin,.011,.006,"625e54",FORE,.9)
+		f.block(pin+Vector3.BACK*.0032,Vector3(.007,.0016,.0007),"121211",Vector3(0,0,.57),.65)
+		for i in 7:f.block(Vector3(.041*sign_side,.072,-.146-i*.0038),Vector3(.006,.021,.0018),"494a44",Vector3(.16,0,0),.8)
+	for i in 8:f.block(Vector3(-.018+i*.0048,.038,-.071),Vector3(.002,.003,.001),"a69c72" if i%2 else "241f15",Vector3.ZERO,.71)
+	f.show(weapon,frontmat,false).layers=2
 func install(pistol):
 	var weapon=preload("res://models/Nova.glb").instantiate() if pistol else preload("res://models/K43.glb").instantiate()
 	var operator=preload("res://models/Guard.glb").instantiate() if pistol else preload("res://models/Ranger.glb").instantiate()
@@ -164,6 +182,13 @@ func install(pistol):
 	left=operator.get_node("SupportRig/Skeleton3D")
 	right=operator.get_node("StrongRig/Skeleton3D")
 	rigs.append([left,right])
+	if !pistol:shroud(weapon)
+	var cuffs=[]
+	for rig in [left,right]:
+		var cloth=preload("res://src/sleeve.gd").new()
+		cloth.attach(rig,frontmat,cuffs.size())
+		cuffs.append(cloth)
+	jackets.append(cuffs)
 	var support=Node3D.new()
 	operator.add_child(support)
 	for m in ["SupportRig","Watch","Seconds","Crystal"]:
@@ -379,6 +404,9 @@ func update(dt,walk,run):
 	game.eye.fov=lerpf(float(game.files.opts.FOV)+game.sprint_blend*5.*game.files.opts["Camera sway"],51.,weight)
 	var scale_factor=tan(deg_to_rad(game.eye.fov)*.5)/tan(deg_to_rad(lerpf(72.,51.,weight))*.5)
 	frontmat.set_shader_parameter("lens_scale",scale_factor)
+	var breeze=game.weather.drops.direction*14.*game.wind_mix
+	breeze.y=0.
+	for cuff in jackets[slot]:cuff.solve(dt,breeze-game.hero.velocity,scale_factor)
 	crystal.set_shader_parameter("lens_scale",scale_factor)
 	glass.set_shader_parameter("lens_scale",scale_factor)
 	if run or sight:
@@ -403,6 +431,7 @@ func update(dt,walk,run):
 	hurry=move_toward(hurry,float(run and timer<=0 and cooldown<=0 and !game.held("Fire")),dt*5.5)
 	var breathing=.0024*sin(game.minutes*2.08)*(1.-weight)
 	var base=Vector3(.141+walk.x,-.156+walk.y+breathing,-.292 if !slot else -.387)
+	if !slot:base+=Vector3(.023,.043,.027)
 	base+=Vector3(.0,-land*.49+.012*float(game.low),.051*wall)
 	base+=Vector3(-.091,-.025+.021*sin(game.walk*2.),.018)*hurry
 	position=base.lerp(Vector3(0,-.068,-.303),weight)+Vector3(0,-.17*lower,-.24*bash)
@@ -417,6 +446,7 @@ func update(dt,walk,run):
 	if slot:
 		pose_pistol(dt,walk,run,watch,lower,bash,breathing)
 	else:
+		rotation.y+=.135*(1.-weight)*(1.-hurry)*(1.-watch)
 		var j=adrenaline*game.files.opts["Camera sway"]*(1.-weight)
 		position+=Vector3(-.016*incident+.002*j*sin(game.minutes*25.),-.028*incident,.016*after_run*(1.-weight))
 		rotation.z+=.16*incident
@@ -432,7 +462,9 @@ func update(dt,walk,run):
 	if timer>0.:mag_change(1.-timer/total_reload)
 	else:
 		mags[slot].visible=true
-		if slot==0:mags[0].transform=Transform3D.IDENTITY
+		if slot==0:
+			mags[0].transform=Transform3D.IDENTITY
+			anchor_elbow(.71*(1.-watch)*(1.-hurry))
 	var steady=(1.-weight*.91)*game.files.opts["Camera sway"]
 	var breath_t=game.minutes*1.71
 	var drift=Vector2(sin(breath_t),sin(breath_t*2.))*.00012*weight*game.files.opts["Camera sway"]

@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=611
+const PANEL_REVISION=620
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -168,10 +168,11 @@ func page(g):
 			for name in g.files.opts:
 				var n=g.files.opts[name]
 				var v=str(n)
+				if name=="Lighting":v=["NIGHT","OVERCAST"][n]
 				if name=="Resolution":v=["DISPLAY","1920 x 1080","2560 x 1440","3840 x 2160"][n]
 				if name=="Graphics":v=["LOW","MEDIUM","HIGH","ULTRA","CINEMATIC"][n]
 				if name in ["Lightning","Camera sway","Fullscreen"]:v=["OFF","ON"][n]
-				option(name,name.to_upper(),120,300+64*i,744,55,"<   "+v+"   >")
+				option(name,name.to_upper(),120,295+60*i,744,53,"<   "+v+"   >")
 				i+=1
 			option("Back","BACK",120,912,744)
 			option("Controls","KEYBOARD AND MOUSE",1013,326,739)
@@ -182,7 +183,7 @@ func page(g):
 			type("RENDERING",1013,589,31,SUN,HEAD)
 			type("Forward+   /   Vulkan" if g.weather.strong else ("WebGL 2   /   Browser" if OS.has_feature("web") else "OpenGL compatibility"),1013,633,24)
 			var high=g.weather.strong and g.files.opts.Graphics>0
-			type("Volumetric fog + screen reflections" if high else "Distance fog + surface highlights",1013,683,24,GRAY)
+			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
 			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSIL"+("   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
 			type("Select left or right to adjust values.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)

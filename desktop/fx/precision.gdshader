@@ -9,13 +9,29 @@ uniform sampler2D leather:source_color,repeat_enable,filter_linear_mipmap_anisot
 uniform sampler2D leather_n:repeat_enable,filter_linear_mipmap;
 uniform sampler2D pbr:repeat_enable,filter_linear_mipmap;
 uniform bool vehicle=false;
+uniform bool armour=false;
 uniform bool burned=false;
 uniform vec3 tint=vec3(1.);
 uniform float lens_scale=1.;
+uniform vec3 wrist;
+uniform vec3 forearm;
+uniform vec3 folds[9];
+varying float sleeve_pos;
 varying vec3 local;
 varying vec3 normal;
 void vertex(){
  local=VERTEX; normal=NORMAL;
+ float along=clamp(dot(VERTEX-wrist,forearm)/max(dot(forearm,forearm),.001),0.,1.);
+ sleeve_pos=along;
+ if(dot(forearm,forearm)>.05 && COLOR.a<.405 && COLOR.a>.29){
+  float t=clamp((along-.15)*9.41,0.,7.999);
+  int i=int(t);
+  float mask=1.-smoothstep(.35,.404,COLOR.a);
+  vec3 displacement=mix(folds[i],folds[i+1],fract(t));
+  float seam=sin(t*8.+dot(VERTEX,vec3(19.,9.,14.)));
+  VERTEX+=mask*(displacement+NORMAL*(.005+.0027*seam))*smoothstep(.14,.223,along);
+  NORMAL=normalize(NORMAL-normalize(forearm)*dot(NORMAL,folds[i+1]-folds[i])*13.);
+ }
  vec4 q=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.);
  if(!vehicle){q.xy*=lens_scale;q.z=mix(q.z,q.w,.97);}
  POSITION=q;
@@ -57,7 +73,11 @@ void fragment(){
    c*=.77+.39*grit(st*6.+.9*grit(st*2.));
    c+=.015*pow(grit(st*93.),3.);
    bump=texture(weave_n,st).rg-.5;
-   rough=.51+.275*dev;
+   float thread=sin(sleeve_pos*1370.);
+   float hem=smoothstep(.33,.9,cos(sleeve_pos*215.-.7));
+   c*=vec3(.28,.306,.32)*(.93+.07*thread+.08*hem);
+   bump+=vec2(thread*.088,.16*hem);
+   rough=.73+.18*dev;
   }
  }else{
   metal=smoothstep(.58,.93,k);
@@ -66,7 +86,11 @@ void fragment(){
   rough=.21+.29*packed_orm.g+.24*(1.-metal);
   if(vehicle&&k>.803&&k<.839){c*=tint;rough=.23+dev*.15;}
  }
- if(vehicle){
+ if(armour){
+  metal=step(.62,k)*.86;
+  rough=mix(.81,.125+.179*packed_orm.g,metal);
+  c+=vec3(.081)*grazing*metal;
+ }else if(vehicle){
   float grime=(1.-smoothstep(.15,.83,local.y))*.69+.38*dirt;
   float scorch=burned?smoothstep(.08,.72,dirt*.61+abs(local.z)*.18-local.y*.09):.0;
   c=mix(c,vec3(.105,.058,.032)*(.15+rust.r),grime*.61);
@@ -98,6 +122,15 @@ void fragment(){
   bump+=spot*drop*1.9;
   rough-=drop*.23;
   c+=drop*.029;
+ }
+ if(!vehicle && k>.42 && k<.53){
+  c*=vec3(.53,.58,.61);
+  c+=vec3(.018,.017,.014)*grazing;
+ }
+ if(!vehicle && k>.68){
+  c*=vec3(1.03,1.01,.92);
+  c+=vec3(.055,.047,.035)*grazing*(.3+dev);
+  rough+=.063;
  }
  c+=wet*.023;
  ALBEDO=OUTPUT_IS_SRGB?sqrt(c):c;

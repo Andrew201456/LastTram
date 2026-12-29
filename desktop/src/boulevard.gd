@@ -10,6 +10,7 @@ const GLASS="30404b"
 const WINDOWS=["1b2832","24323d","181d24","202831","2b3441"]
 const PAINT=["c19c77","918678","b6ae9c","c2ac8b","a68373","8e999b","aa8660"]
 const SHOPS=["LEKARNA","BISTRO  32","HOTEL  EUROPA","TABAK","PEKARNA","KINO  MIR","POSTA","CAFE  ORION","VINARNA","KNIHY"]
+var skyline=preload("res://src/roofline.gd").new()
 var dressing=preload("res://src/district.gd").new()
 var surface=ShaderMaterial.new()
 var blocks=StaticBody3D.new()
@@ -97,12 +98,40 @@ func build():
 		beacon.shadow_enabled=false
 		add_child(beacon)
 		searchlights.append(beacon)
+		var bracket=Form.new()
+		bracket.bar(beacon.position+Vector3.UP*.43,Vector3(12.74,7.03,z),.14,STEEL,.93)
+		bracket.bar(Vector3(12.74,5.86,z),Vector3(9.46,7.03,z),.084,STEEL,.9)
+		bracket.link(beacon.position,beacon.position+Vector3.UP*.43,.115,STEEL,.92)
+		bracket.show(self,surface)
+		var housing=Form.new()
+		housing.drum(Vector3.ZERO,.59,.79,STEEL,Form.DEPTH,.91)
+		housing.drum(Vector3(0,0,-.405),.476,.05,"d1efff",Form.DEPTH,.1)
+		housing.show(beacon,surface,false)
+		var cone=MeshInstance3D.new()
+		cone.name="Shaft"
+		cone.mesh=CylinderMesh.new()
+		cone.mesh.top_radius=.04
+		cone.mesh.bottom_radius=8.5
+		cone.mesh.height=20.
+		cone.position.z=-10.
+		cone.rotation.x=PI*.5
+		cone.material_override=ShaderMaterial.new()
+		cone.material_override.shader=preload("res://fx/shaft.gdshader")
+		cone.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beacon.add_child(cone)
 		beacon.look_at(Vector3(-2,0,z-2))
 
 	for item in find_children("*","MeshInstance3D",true,false):
 		if item!=gate and !car.is_ancestor_of(item) and item.get_parent().get_parent()!=self and item.material_override==surface:
 			item.gi_mode=GeometryInstance3D.GI_MODE_STATIC
 func quality(n,forward):
+	pools.quality(n)
+	for lamp in searchlights:
+		lamp.get_node("Shaft").visible=!forward or n==0
+		lamp.shadow_enabled=n>=2
+		lamp.distance_fade_shadow=16.
+		lamp.shadow_blur=1.7
+		lamp.light_volumetric_fog_energy=4.18
 	for probe in probes:probe.visible=forward and n>=2
 	for plume in pillars:plume.visible=forward and n>=2
 	for i in fires.size():
@@ -167,14 +196,18 @@ func sign_text(parent,text,pos,angle,px,col="f5e6cf"):
 	s.visibility_range_end=48
 	parent.add_child(s)
 	return s
+var pools=preload("res://src/puddles.gd").new()
 func floorways():
 	var slab=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(94,117)
+	plane.subdivide_width=234
+	plane.subdivide_depth=291
+	slab.extra_cull_margin=.04
 	slab.mesh=plane
 	slab.gi_mode=GeometryInstance3D.GI_MODE_STATIC
 	slab.position.z=-29
-	var wet=ShaderMaterial.new()
+	var wet=pools.wet
 	wet.shader=preload("res://fx/cobbles.gdshader")
 	for key in {"diffuse":"road_diff","relief":"road_nor_gl","orm":"road_arm","damage":"stone_diff","shattered":"stone_nor_gl"}.keys():
 		var texture={"diffuse":"road_diff","relief":"road_nor_gl","orm":"road_arm","damage":"stone_diff","shattered":"stone_nor_gl"}[key]
@@ -182,6 +215,14 @@ func floorways():
 	for entry in ["diff","nor_gl","height","arm"]:
 		wet.set_shader_parameter("tarmac_"+entry,load("res://pbr/worn_asphalt_"+entry+".jpg"))
 		surface.set_shader_parameter("curb_"+entry,load("res://pbr/cracked_concrete_"+entry+".jpg"))
+	# One continuous, seeded relief field for displacement, drainage and normals.
+	var relief=FastNoiseLite.new()
+	relief.seed=5482
+	relief.frequency=.041
+	relief.fractal_octaves=5
+	var bed=relief.get_image(752,936)
+	bed.generate_mipmaps()
+	wet.set_shader_parameter("road_height",ImageTexture.create_from_image(bed))
 	slab.material_override=wet
 	add_child(slab)
 	cover(Vector3(0,-.25,-29),Vector3(94,.5,117),false)
@@ -245,7 +286,8 @@ func house(p,angle,floors,ruined):
 			for j in 4:
 				f.block(Vector3(x,rand.randf_range(.43,2.4),.26+j*.045),Vector3(rand.randf_range(3.,3.58),.18,.065),"71533c",Vector3(0,0,rand.randf_range(-.39,.38)),.8)
 	f.block(Vector3(0,3.61,.18),Vector3(11.57,.82,.32),["632a25","20302f","393430","302d29"][rand.randi()%4])
-	sign_text(facade,SHOPS[rand.randi()%10],Vector3(0,3.61,.36),0,.009)
+	var letters=sign_text(facade,SHOPS[rand.randi()%10],Vector3(0,3.61,.36),0,.009)
+	letters.modulate=Color(1.55,1.28,.97) if lit_shop else Color(.87,.86,.75)
 	f.block(Vector3(0,4.09,.1),Vector3(12.17,.23,.79),WHITE)
 	for i in 5:
 		var x=(i-2)*2.399
@@ -265,6 +307,7 @@ func house(p,angle,floors,ruined):
 			f.block(Vector3(x,y+.51,.19),Vector3(1.78,.155,.48),WHITE)
 			f.block(Vector3(x,y+2.86,.13),Vector3(1.78,.19,.41),WHITE)
 			var lit=!dark and rand.randf()<.13
+			skyline.window(f,x,y,lit,absi(hash(p))%3)
 			for side in [-1,1]:
 				f.block(Vector3(x+side*.74,y+1.69,.055),Vector3(.125,2.21,.415),WHITE)
 				f.block(Vector3(x+side*.319,y+1.66,-.076),Vector3(.56,2.,.06),"ea9b47" if lit else WINDOWS[rand.randi()%5],Vector3.ZERO,.24 if lit else .36)
@@ -314,6 +357,7 @@ func house(p,angle,floors,ruined):
 				f.link(last,next,.018,DARK,.9)
 				last=next
 		if p.z in [0.,-24.,-48.]:burn(p+basis*Vector3(4.,4.,.68),.85)
+	skyline.details(f,facade,cap,ruined)
 	dressing.facade(self,facade,p,ruined)
 	if !OS.has_feature("web"):
 		var occluder=OccluderInstance3D.new()
@@ -321,7 +365,9 @@ func house(p,angle,floors,ruined):
 		occluder.occluder.size=Vector3(11.34,3.98,3.22)
 		occluder.position=Vector3(0,2.,-4.9)
 		facade.add_child(occluder)
-	f.show(facade,surface).gi_mode=GeometryInstance3D.GI_MODE_STATIC
+	var exterior=f.show(facade,surface)
+	exterior.gi_mode=GeometryInstance3D.GI_MODE_STATIC
+	exterior.add_to_group("mirror")
 func tower(p):
 	var a=Form.new()
 	a.frame.origin=p
@@ -340,7 +386,7 @@ func tower(p):
 	for j in 23:
 		a.drum(Vector3(0,24+j*.42,0),7.*pow(1.-j/23.,1.43),.55,"293034")
 	a.drum(Vector3(0,33.52,0),.17,4.,STEEL)
-	a.show(self,surface)
+	a.show(self,surface).add_to_group("mirror")
 func street():
 	var f=Form.new()
 	for z in [11,-4,-20,-35,-51,-67]:
@@ -450,6 +496,7 @@ func vehicle(p,angle,burning):
 	var tone=[Vector3(1.33,.68,.44),Vector3(.57,.84,1.01),Vector3(.78,1.,.68)][int(abs(p.z))%3]
 	if which!="covered_car":
 		var body=vehicle_mesh.get_node("Coachwork")
+		body.add_to_group("mirror")
 		body.material_override=preload("res://src/finish.gd").coating(true,burning,tone)
 		body.gi_mode=GeometryInstance3D.GI_MODE_STATIC
 	if burning:
