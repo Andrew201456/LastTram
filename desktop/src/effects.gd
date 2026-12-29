@@ -198,20 +198,6 @@ func wound(game,p,dir,head,lethal,victim):
 	if wall and wall.normal.y<.92:stain(wall.position,wall.normal,true,.66 if head else .34)
 	if lethal:stain(p+dir*.66,Vector3.UP,true,.84 if head else .59)
 	if !head:return
-	if lethal:
-		victim.expression.set_shader_parameter("fractured",true)
-		var stump=MeshInstance3D.new()
-		var cap=SphereMesh.new()
-		cap.radius=.067
-		cap.height=.134
-		cap.radial_segments=15
-		cap.rings=9
-		stump.mesh=cap
-		stump.material_override=ShaderMaterial.new()
-		stump.material_override.shader=preload("res://fx/fragment.gdshader")
-		victim.regions.areas[3].get_parent().add_child(stump)
-		stump.position=Vector3(0,.039,.017)
-		stump.scale=Vector3(1.,.76,.92)
 	for i in (11 if lethal else 3):
 		var ivory=i%4!=3
 		var chip=MeshInstance3D.new()

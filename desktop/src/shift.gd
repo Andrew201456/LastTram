@@ -134,13 +134,14 @@ func initialize():
 	loaded=true
 	snapshot=files.read_save(self)
 	menu()
+var space_reverb=AudioEffectReverb.new()
 func soundscape():
 	for id in ["action","magfloor","bodymark","crown","finishhit","fluid","rack","pulse","cloth","breath","detent","shell","crumple","step0","step1","step2","step3","step4","step5","impact","voice3","voice4","wave","blast","storm","blaze","voice0","voice1","voice2","load","shot","handgun","clang","hurt","boot","motor","thunder","toggle"]:
 		sfx[id]=load("res://fx/"+id+".wav")
 	AudioServer.add_bus()
 	var bus=AudioServer.bus_count-1
 	AudioServer.set_bus_name(bus,"Boulevard")
-	var reverb=AudioEffectReverb.new()
+	var reverb=space_reverb
 	reverb.room_size=.83
 	reverb.damping=.68
 	reverb.wet=.19
@@ -329,7 +330,7 @@ func start(resume=false):
 	hero.position=Vector3(0,.025,14.1)
 	hero.velocity=Vector3.ZERO
 	arms.visible=true
-	arms.slot=1
+	arms.slot=0
 	arms.loaded=[30,14]
 	arms.pockets=[120,42]
 	beam.visible=false
@@ -427,7 +428,8 @@ func impact(r,harm):
 		var track=absf(absf(r.position.x)-1.71)
 		metal=metal or (r.position.y<.1 and absf(track-.76)<.12)
 		noise("clang" if metal else "impact",r.position,-11 if metal else -7,randf_range(.73,1.3))
-		if !metal and r.normal.y>.65:effects.cloud(r.position,.34,.23,Vector3.UP*.42,false,false)
+		if !metal:effects.cloud(r.position,.34,.23,Vector3.UP*.42,false,false)
+		if !metal:return
 	var mat=StandardMaterial3D.new()
 	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color=Color(3.4,1.6,.3)
@@ -505,7 +507,7 @@ func use(id):
 	elif id.begins_with("ammo"):
 		arms.pockets[0]=mini(999,arms.pockets[0]+60)
 		arms.pockets[1]=mini(999,arms.pockets[1]+18)
-		message("Rifle   +60      Pistol   +18")
+		message("Auto   +60      Semi   +18")
 	elif id in ["west","east"]:
 		message("Traction fuse secured. Check the evacuation map.")
 		play("voice2",-8,.76)
@@ -666,6 +668,9 @@ func controller(dt):
 	if roof_check<=0.:
 		roof_check=.21
 		wind_mix=.17 if line(eye.global_position,eye.global_position+Vector3.UP*18.,1) else 1.
+		space_reverb.wet=.18 if wind_mix>.5 else .36
+		space_reverb.room_size=.83 if wind_mix>.5 else .48
+		space_reverb.predelay_msec=76. if wind_mix>.5 else 19.
 		weather.splash.visible=wind_mix>.5
 		weather.drops.visible=wind_mix>.5
 	tinnitus=maxf(0.,tinnitus-dt)
@@ -703,7 +708,7 @@ func _physics_process(dt):
 		command(cmd)
 		if mode!="Street":return
 	actions.clear()
-	if held("Fire"):arms.shoot()
+	if arms.slot==0 and held("Fire"):arms.shoot()
 	assault(dt)
 	street.tick(dt,done)
 	for i in range(crowd.size()-1,-1,-1):
@@ -754,6 +759,7 @@ func _process(dt):
 		for z in stage:
 			z.clock+=dt*.63
 			z.pose(dt,0.)
+			z.actor.sync()
 	if mode=="Lost":
 		eye.position.y=move_toward(eye.position.y,.34,dt*1.9)
 		eye.rotation.z=move_toward(eye.rotation.z,1.3,dt*1.8)

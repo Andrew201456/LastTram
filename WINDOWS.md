@@ -1,53 +1,20 @@
-# Last Tram for Windows x64
+# Last Tram • Windows x64
 
-The windows branch is the release channel for the standalone 6.1.0 game.
-The existing web build in public/ is unchanged. The native game, engine,
-and base asset library are distributed separately in the standalone EXE.
+The standalone 7.0.0 distribution is LastTram-7.exe. It includes the three production GLBs. Version 6 uses a separate signed update feed and cannot accept a patch of their combined size. Keep the 6.x feed in place for existing installations. The website is unchanged.
 
 ## Playing
 
-Launch LastTram.exe. The game checks this branch for signed cumulative
-patches six seconds after launch and every 20 minutes during play. A failed
-check retries in three minutes. Settings also has a silent manual check.
-No installer, second program, account, administrator privileges or browser
-is needed. No update service runs once you exit. Open the game normally
-next time to use a verified patch. Saves are separate from the update cache.
-The menu footer shows the running version.
+- Use 1 for the M4A4 automatic profile and 2 for the secondary magazine and semi-automatic profile. Both use the same weapon. Existing control IDs and ammo slots remain compatible with saves.
+- Hold the right mouse button to aim, fire with the left button, reload with R and inspect with I. F8 shows renderer statistics.
+- The in-game updater checks at startup and every 20 minutes during play. A verified cumulative patch takes effect on the next launch. A manual check is available in Settings. No update process runs after exit.
+- 7.0.1 adjusts elbow placement and inspection, reload framing, muzzle flash and indoor reverb. It also adds renderer memory and primitive counters to F8 and limits semi-automatic fire to successive presses.
 
-* 6.1.0 adds offline startup, automatic checking, staged updates and recovery.
-* 6.1.1 displays the running build on F8 and excludes dead enemies from the active counter.
+## Source and build
 
-* 6.2.0 adds overcast lighting, a tessellated wet street, planar reflections,
-  illuminated windows, roof details and foliage. K-43 has a raised sight guard
-  and revised shoulder position. Both sets of sleeves react to movement and
-  wind. Two infected variants wear rigged plates. These are cosmetic.
-  To dive, sprint forward, jump and press crouch in the air. Hold crouch to
-  slide on landing. All three actions follow your current key bindings.
-  Choose Settings → Lighting to switch back to Night. Medium or above
-  enables planar reflections and directional shadows. High adds searchlight
-  shadows. The OpenGL fallback integrates shafts against the depth buffer.
+Use Godot 4.8 with matching Windows export templates. This branch carries code and patch data. The art library remains in the private development project. Overlay desktop on that project. Place the original GLBs listed in desktop/production/Credits.txt at the matching paths with the supplied Keep descriptors. Check each SHA-256 before building. Run the Windows Desktop export preset with the PCK embedded. Do not distribute raw commercial art in this repository.
 
-## Maintaining the channel
+The runtime GLTFDocument path uses uncompressed images, original texture sizes, generated mip chains, separate skinned surfaces, preserved animation tracks and no generated LODs. For zombie textures the source contains five identical UV sets. The shader handles the separate specular alpha map. The untouched M4A4 GLB carries alternate sleeves and gloves. These four mesh instances are hidden and their animation skeleton drives the separate arm rig. Only the two gun nodes need a uniform negative unit conversion at the attachment. The receiver has no independent moving bolt or trigger node. The original zombie clip is retained for inspection and the 19-joint locomotion, hit and physics driver supplies live poses to the 66-bone rig.
 
-The desktop directory contains game scripts, scenes, shaders and tests.
-It is a source overlay for the asset-equipped development project.
-Keep the original 6.1.0 executable matching base.sha256. Always build
-cumulative patches against it with Godot 4.8 and the Windows Desktop preset.
-Keep the RSA private signing key offline, outside source control. The
-included public key alone cannot sign or change releases.
+## Updating
 
-1. Apply game changes to the complete local project. Import with Godot 4.8.
-2. Run `python publish.py NUMBER VERSION --base PATH_TO_ORIGINAL_EXE --project FULL_PROJECT_DIR --key PRIVATE_KEY_PATH`. Increase both serial and version.
-3. Exercise the clean boot, staging, patched launch, corruption and interrupted
-   launch cases using isolated data directories and desktop/tests/updates_test.gd.
-4. Commit the source changes, content-addressed PCK and latest.json together
-   to windows. Never overwrite an existing content-addressed file.
-5. Check the raw GitHub endpoints and test an upgrade from a previously
-   installed copy. Allow for GitHub CDN cache propagation.
-
-The signed message binds the channel, increasing serial, version, byte
-count and SHA-256 digest. The game verifies the pack again before mounting
-it. A trial that never reaches the main menu is skipped on the next launch.
-A failed release should be corrected with a higher serial. Per-patch size
-is limited to 100 MiB. Engine, bootstrap, signing-key and native changes
-require a new standalone base. Licenses are in notices/.
+Keep the original base EXE matching base.sha256. Create signed cumulative updates with publish.py, the serial, the semantic version, --project, --base and --key. Keep the private key outside this tree. Commit the new content-addressed PCK and latest.json together on windows. Do not change the pinned key or family in a patch. The 7.x updater reads updates/desktop70.

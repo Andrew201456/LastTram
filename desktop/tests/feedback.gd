@@ -42,7 +42,7 @@ func go():
 	verify(e.hp<100. and e.injured==17 and e.hitstop>0. and g.indicator>0.,"leg hit and hitstop")
 	verify(g.effects.loose.size()==1 and g.effects.loose[0][0] is RigidBody3D and g.effects.loose[0][0].angular_velocity.length()>5.,"spinning brass")
 	verify(g.effects.smoke.size()==1 and g.effects.smoke[0] is GPUParticles3D and a.muzzle.visible,"smoke and flash")
-	verify(g.flat.any(func(v):return v.stream==g.sfx.action and v.pitch_scale>=.96 and v.pitch_scale<=1.04) and g.flat.any(func(v):return v.stream==g.sfx.handgun),"action and report layered")
+	verify(g.flat.any(func(v):return v.stream==g.sfx.action and v.pitch_scale>=.96 and v.pitch_scale<=1.04) and g.flat.any(func(v):return v.stream==g.sfx.shot),"action and report layered")
 	var pulse=a.camera_kick(.016)
 	a.update(.016,Vector2.ZERO,false)
 	verify(pulse.x>.005 and a.position.z>-.25 and a.muzzle.visible,"independent camera and weapon punch")
@@ -54,7 +54,7 @@ func go():
 	verify(g.files.valid(g,older),"accept 5.0 save")
 	g.start(true)
 	e=g.crowd[0]
-	verify(e.injured==17 and g.arms.loaded[1]==13,"restore wound and ammunition")
+	verify(e.injured==17 and g.arms.loaded[0]==29,"restore wound and ammunition")
 	await frames(3)
 	face=e.regions.areas[4].get_child(0).global_position
 	g.eye.look_at(face)
@@ -64,16 +64,18 @@ func go():
 	verify(g.flat.any(func(v):return v.stream==g.sfx.crown) and g.flat.any(func(v):return v.stream==g.sfx.finishhit),"layered headshot and kill cues")
 	a.update(.3,Vector2.ZERO,false)
 	a.reload()
-	for j in 17:
+	for j in 20:
 		a.update(.02,Vector2.ZERO,false)
+		a.animate(0.)
 		await frames(1)
-	verify(!a.mags[1].visible and g.effects.loose.size()==13,"old magazine released")
+	verify(!a.view.mag.visible and g.effects.loose.size()==13,"old magazine released")
 	var mag=g.effects.loose.back()[0]
 	var y=mag.global_position.y
-	for j in 21:
+	for j in 22:
 		a.update(.02,Vector2.ZERO,false)
+		a.animate(0.)
 		await frames(1)
-	verify(a.mags[1].visible and a.mags[1].position.y<-.12 and mag.global_position.y<y-.27,"new magazine and old one falling")
+	verify(a.view.mag.visible and mag.global_position.y<y-.27,"new magazine and old one falling")
 	await frames(55)
 	verify(mag.global_position.y<.14 and mag.global_position.y>.0,"magazine on pavement")
 	g.clean()

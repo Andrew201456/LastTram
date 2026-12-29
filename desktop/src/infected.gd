@@ -9,48 +9,11 @@ const POS=[
 	Vector3(-.066,1.47,0),Vector3(-.229,1.461,0),Vector3(-.247,1.148,0),Vector3(-.253,.865,.015),
 	Vector3(.105,.935,0),Vector3(.115,.518,0),Vector3(.12,.10,0),
 	Vector3(-.105,.935,0),Vector3(-.115,.518,0),Vector3(-.12,.10,0)]
-const FLESH=["d9b4a1","ba9b85","b09e7c","a99b85","9f816a","968973","c3b4a4","a99f75"]
-const UPPER=["71483d","59473d","756a5b","5d5c3a","75332c","3a4948","79a49c","484034"]
-const LOWER=["303c4e","483e33","534a3a","41463f","302f36","282d35","527270","343331"]
-const STAGE=[.21,.93,.91,.76,.41,.58,.67,1.]
 const VOICE=[.99,.91,.86,.73,1.18,.92,1.06,.78]
-static var coats=[]
-static var models=[]
-static var faces=[]
-static var mid_mesh:Mesh
-var mid_detail=false
-var profile_shape=[]
 var footing:MeshInstance3D
-const HEAD=preload("res://pbr/LeePerrySmith.glb")
-static var binding:Skin
-static var shader:ShaderMaterial
+var actor=preload("res://src/puppet.gd").new()
 static func prepare():
-	if models.size():return
-	binding=Skin.new()
-	for i in NAMES.size():binding.add_bind(i,Transform3D(Basis.IDENTITY,-POS[i]))
 	preload("res://src/performance.gd").load_bank()
-	var walker=preload("res://models/Walker.glb").instantiate()
-	var skinned=walker.find_children("*","MeshInstance3D",true,false)[0]
-	for i in NAMES.size():assert(skinned.skin.get_bind_name(i)==NAMES[i])
-	var mid=preload("res://models/WalkerMid.glb").instantiate()
-	var skin_mid=mid.find_children("*","MeshInstance3D",true,false)[0]
-	for i in NAMES.size():assert(skin_mid.skin.get_bind_name(i)==NAMES[i])
-	mid_mesh=skin_mid.mesh
-	mid.free()
-	for k in 8:
-		models.append(skinned.mesh)
-		var mat=ShaderMaterial.new()
-		mat.shader=preload("res://fx/walker.gdshader")
-		mat.set_shader_parameter("portrait",preload("res://pbr/walker_face.webp"))
-		mat.set_shader_parameter("clothes",preload("res://pbr/walker_clothes.webp"))
-		mat.set_shader_parameter("cloth_n",preload("res://pbr/cloth_nor_gl.jpg"))
-		mat.set_shader_parameter("cloth_p",preload("res://pbr/cloth_arm.jpg"))
-		mat.set_shader_parameter("relief",preload("res://pbr/Infinite-Level_02_Tangent_SmoothUV.jpg"))
-		mat.set_shader_parameter("profile",float(k))
-		mat.set_shader_parameter("jacket",Color(["948981","694946","77736c","484c4a","b4a694","76685c","69716a","605d4c"][k]))
-		coats.append(mat)
-		faces.append(mat)
-	walker.free()
 var upper=preload("res://src/upper.gd").new()
 var regions=preload("res://src/regions.gd").new()
 var physics
@@ -60,9 +23,6 @@ var hitstop=0.
 var recoil_push=Vector3.ZERO
 var hit_position=Vector3.ZERO
 var capture=preload("res://src/performance.gd").new()
-var expression
-var mouth
-var jaw=0.
 var voice=.0
 var hit_joint=2
 var vector=Vector3.ZERO
@@ -70,25 +30,8 @@ var corpse
 var wounds=[]
 var serial_kind=0
 var impact_timer=.0
-var head_model
-var irises
-var armour
-var equipment
 var breathing=0.
-var injury=0.
 var pitch_profile=1.
-func animate_face(dt):
-	var dead=clampf(death*2.7,.0,1.)
-	voice=maxf(.0,voice-dt)
-	var blink=pow(maxf(.0,cos(clock*1.67+float(serial))),122.)
-	var tension=clampf(stagger*4.+swing+voice*.45,.0,1.)
-	var speaking=clampf(voice*2.,0.,1.)
-	var gap=(.135+.075*sin(clock*3.1)+speaking*(.39+.22*sin(clock*15.3))+.43*swing+stagger)*(.88+.21*STAGE[serial_kind])
-	jaw=lerpf(jaw,lerpf(clampf(gap,.0,1.),.14,dead),minf(1.,dt*16.))
-	expression.set_shader_parameter("dead",dead)
-	expression.set_shader_parameter("jaw",jaw)
-	expression.set_shader_parameter("blink",lerpf(blink,.81,dead))
-	body.set_blend_shape_value(0,clampf(jaw,0.,1.))
 func call_out(n,volume,rate):
 	voice=.9
 	for i in 5:
@@ -98,7 +41,7 @@ func call_out(n,volume,rate):
 		return
 	voice=.0
 var bones=Skeleton3D.new()
-var body=MeshInstance3D.new()
+var body
 var game
 var serial=0
 var hp=85
@@ -127,14 +70,8 @@ var next_root:Transform3D
 var rig_rest:Transform3D
 var on_screen_pose=false
 var settled_pose=false
-var prev_jaw=0.
-var next_jaw=0.
-var prev_gear:Transform3D
-var next_gear:Transform3D
 func reset_motion():
 	rig_rest=bones.transform
-	prev_jaw=jaw
-	next_jaw=jaw
 	prev_root=global_transform
 	next_root=prev_root
 	prev_pose.resize(bones.get_bone_count())
@@ -142,20 +79,13 @@ func reset_motion():
 	for i in next_pose.size():
 		next_pose[i]=bones.get_bone_pose(i)
 		prev_pose[i]=next_pose[i]
-	if equipment:
-		prev_gear=equipment.transform
-		next_gear=prev_gear
 	on_screen_pose=false
 func physics_pose():
 	if !on_screen_pose:return
 	bones.transform=rig_rest
-	body.set_blend_shape_value(0,next_jaw)
 	for i in next_pose.size():bones.set_bone_pose(i,next_pose[i])
-	if equipment:equipment.transform=next_gear
 	on_screen_pose=false
 func snapshot_pose():
-	prev_jaw=next_jaw
-	next_jaw=jaw
 	var hold=prev_pose
 	prev_pose=next_pose
 	next_pose=hold
@@ -166,21 +96,18 @@ func snapshot_pose():
 	for i in next_pose.size():
 		next_pose[i]=bones.get_bone_pose(i)
 		if jump:prev_pose[i]=next_pose[i]
-	if equipment:
-		prev_gear=next_gear
-		next_gear=equipment.transform
 func present(alpha:float):
 	if next_pose.is_empty() or settled_pose:return
 	if corpse and corpse.sleeping:
 		physics_pose()
+		actor.sync()
 		settled_pose=true
 		return
 	var f=clampf(alpha,0.,1.)
 	bones.global_transform=prev_root.interpolate_with(next_root,f)*rig_rest
 	for i in next_pose.size():
 		bones.set_bone_pose(i,prev_pose[i].interpolate_with(next_pose[i],f))
-	if equipment:equipment.transform=prev_gear.interpolate_with(next_gear,f)
-	body.set_blend_shape_value(0,lerpf(prev_jaw,next_jaw,f))
+	actor.sync()
 	if wounds:update_wounds()
 	on_screen_pose=true
 var alerted=false
@@ -233,17 +160,7 @@ func spawn(world,p,n,rush):
 			offset-=POS[PARENTS[i]]
 		bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
 	bones.reset_bone_poses()
-	bones.scale=Vector3([1.,.92,1.04,1.09,1.,.95,.96,1.1][n%8],[1.,.966,1.02,1.014,.96,1.013,.987,1.028][n%8],1.)
-	bones.add_child(body)
-	body.layers=5
-	body.mesh=models[n%8]
-	body.skeleton=NodePath("..")
-	body.skin=binding
-	body.material_override=coats[n%8].duplicate()
-	head_model=body
-	expression=body.material_override
-	profile_shape=[[0.,0.,.05],[.92,0.,.84],[.58,0.,.46],[0.,.93,.19],[.77,0.,.08],[0.,.67,.88],[.17,.18,.52],[.56,0.,.97]][serial_kind]
-	for i in 3:body.set_blend_shape_value(1+i,profile_shape[i])
+	body=actor.attach(bones)
 	footing=MeshInstance3D.new()
 	footing.mesh=PlaneMesh.new()
 	footing.mesh.size=Vector2(1.05,.87)
@@ -252,44 +169,20 @@ func spawn(world,p,n,rush):
 	footing.material_override=ShaderMaterial.new()
 	footing.material_override.shader=preload("res://fx/grounding.gdshader")
 	add_child(footing)
-	if serial_kind in [3,7]:armour=preload("res://src/armour.gd").fit(bones,binding)
-	if serial_kind in [4,5,6]:
-		var socket=BoneAttachment3D.new()
-		bones.add_child(socket)
-		socket.bone_name="Thorax"
-		socket.bone_idx=2
-		equipment=preload("res://models/Kit.glb").instantiate()
-		socket.add_child(equipment)
-		for child in equipment.get_children():
-			if child is MeshInstance3D:
-				child.visible=serial_kind==5 if child.name=="Webbing" else serial_kind!=5
-				child.material_override=preload("res://src/finish.gd").coating(true)
-				child.visibility_range_end=17.
-		if serial_kind==6:equipment.scale=Vector3(.88,.81,.82)
-	body.lod_bias=1.25
-	body.custom_aabb=AABB(Vector3(-1,-.28,-1),Vector3(2,2.7,2.4))
 	rotation.y=atan2(game.hero.position.x-p.x,game.hero.position.z-p.z)
 	dying_side=1. if n%2 else -1.
 	quirk=fposmod(n*.61803399+.16,1.)
 	upper.setup(self)
 	regions.setup(self)
 	pose(.0,0.)
+	actor.sync()
 	reset_motion()
 func turn(index,x,y=0.,z=0.):
 	bones.set_bone_pose_rotation(index,Quaternion.from_euler(Vector3(x,y,z)))
 func pose(dt,speed):
 	var d2=position.distance_squared_to(game.hero.position)
-	if (mid_detail and d2<25.) or (!mid_detail and d2>43.):
-		mid_detail=!mid_detail
-		body.mesh=mid_mesh if mid_detail else models[serial_kind]
-		for i in 3:body.set_blend_shape_value(1+i,profile_shape[i])
-		body.set_blend_shape_value(0,jaw)
-	if position.distance_squared_to(game.hero.position)<100.:animate_face(dt)
 	capture.apply(self,dt,speed)
 	upper.update(self,dt,sqrt(d2))
-	if equipment:
-		equipment.rotation.z=.025*sin(phase)*gait
-		equipment.position.y=.003*sin(2.*phase)*gait
 	if physics:physics.partial(self,dt)
 func contact(p,travel,region=-1):
 	physics_pose()
@@ -304,9 +197,6 @@ func contact(p,travel,region=-1):
 	elif pt.y>1.19:hit_joint=2
 	elif pt.y>.907:hit_joint=1
 	else:hit_joint=(13 if left else 16)+int(pt.y<.53)
-	if hit_joint==4:
-		expression.set_shader_parameter("injury",Vector2(pt.x,pt.y-1.63))
-		return
 	
 	var point=pt
 	if region<0:point.z=clampf(point.z,-.113,.113)
@@ -317,7 +207,7 @@ func update_wounds():
 	for i in wounds.size():
 		var w=wounds[i]
 		var pos=bones.get_bone_global_pose(w[0])*w[1]
-		body.material_override.set_shader_parameter("trauma"+str(i),Vector4(pos.x,pos.y,pos.z,.111))
+		body.set_instance_shader_parameter("trauma"+str(i),Vector4(pos.x,pos.y,pos.z,.093))
 func investigate(p):
 	if hp<=0 or status=="Hunt":return
 	status="Listen"
@@ -371,7 +261,6 @@ func step_game(dt):
 			corpse.step(dt,self)
 			capture.fall(bones,death)
 			if death<2.8:
-				animate_face(dt)
 				update_wounds()
 			if corpse.sleeping:body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return

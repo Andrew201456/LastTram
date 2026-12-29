@@ -89,7 +89,7 @@ func go():
 	verify(g.wave==1 and g.life==100 and g.kills==0 and g.siege.pending==8 and g.mode=="Street","game over restart")
 	g.arms.shoot()
 	await ticks(8)
-	verify(g.arms.loaded[1]==13,"combat after restart")
+	verify(g.arms.loaded[0]==29,"combat after restart")
 	# Stress the budget independently of the timed survival and navigation runs.
 	g.clean()
 	g.wave=8
