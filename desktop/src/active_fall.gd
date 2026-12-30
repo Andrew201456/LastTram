@@ -69,11 +69,13 @@ func impulse(z,dead):
 		simulator.physical_bones_start_simulation()
 		for i in 19:
 			var b=links[i]
-			b.linear_velocity=z.velocity*.47+dir*(.47+smoothstep(.72,1.66,z.POS[i].y)*1.12)+z.global_basis.x*z.dying_side*.34
+			var twist=[.26,.43,.65,.16][z.death_style]*z.dying_side
+			var lift=[.12,.33,-.18,.54][z.death_style]
+			b.linear_velocity=z.velocity*.47+dir*(.47+smoothstep(.72,1.66,z.POS[i].y)*1.12)*z.damage_power+z.global_basis.x*twist+Vector3.UP*lift
 	else:
 		simulator.physical_bones_start_simulation([StringName(z.NAMES[selected])])
 	var edge=(z.hit_position-hit.global_position).limit_length(.109)
-	hit.apply_impulse(dir*clampf(hit.mass*2.88,2.1,14.)*(1.39 if dead else 1.),edge)
+	hit.apply_impulse(dir*z.damage_power*clampf(hit.mass*2.88,2.1,14.)*(1.39 if dead else 1.),edge)
 	hit.angular_velocity+=hit.global_basis.x*(4. if dead else 6.)*signf(dir.dot(z.global_basis.z))
 func partial(z,dt):
 	if selected<0:return
@@ -128,6 +130,11 @@ func step(dt,z):
 		sleeping=true
 		simulator.physical_bones_stop_simulation()
 		driver.queue_free()
+func retire():
+	if sleeping:return
+	sleeping=true
+	simulator.physical_bones_stop_simulation()
+	if is_instance_valid(driver):driver.queue_free()
 func pause(on,z):
 	if sleeping or paused==on or !is_instance_valid(driver):return
 	paused=on

@@ -49,10 +49,10 @@ func refresh(dt,eye):
 	if !buffer or level==0:return
 	var x=eye.global_transform
 	wait-=dt
-	if wait>0. and x.origin.distance_squared_to(previous.origin)<.16 and x.basis.z.dot(previous.basis.z)>.994 and absf(zoom-eye.fov)<1.9:return
+	if wait>0.:return
 	previous=x
 	zoom=eye.fov
-	wait=[0.,.1,.05,.033,.016][level]
+	wait=[0.,.115,.067,.042,.025][level]
 	var size=eye.get_viewport().get_visible_rect().size
 	var width=[0,320,480,640,848][level]
 	var target=Vector2i(width,maxi(2,roundi(size.y*width/maxf(size.x,1.))))

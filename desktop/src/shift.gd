@@ -55,6 +55,8 @@ var report=false
 var particles=[]
 var effects=preload("res://src/effects.gd").new()
 var sfx={}
+var mix=preload("res://src/weapon_mix.gd").new()
+var optic
 var flat=[]
 var positional=[]
 var attached={}
@@ -63,6 +65,7 @@ var stage=[]
 var spray=[]
 var ambient=[]
 var edge=ColorRect.new()
+var next_vapor=1.
 var last_noise=0.
 var dive=0.
 var slide=0.
@@ -129,6 +132,11 @@ func initialize():
 	Hostile.prepare()
 	eye.add_child(arms)
 	arms.mount(self)
+	if DisplayServer.get_name()!="headless":
+		optic=preload("res://src/optic.gd").new()
+		add_child(optic)
+		move_child(optic,0)
+		optic.setup(self)
 	soundscape()
 	options(true)
 	loaded=true
@@ -146,7 +154,12 @@ func soundscape():
 	reverb.damping=.68
 	reverb.wet=.19
 	AudioServer.add_bus_effect(bus,reverb)
-	AudioServer.add_bus_effect(0,AudioEffectLimiter.new())
+	var master=AudioEffectHardLimiter.new()
+	master.ceiling_db=-1.2
+	AudioServer.add_bus_effect(0,master)
+	add_child(mix)
+	mix.setup(sfx)
+	sfx.fracture=preload("res://fx/vm_fracture.wav")
 	for i in 28:
 		var s=AudioStreamPlayer.new()
 		add_child(s)
@@ -181,7 +194,7 @@ func soundscape():
 func play(id,db=-6.,speed=1.):
 	for a in flat:
 		if !a.playing:
-			a.bus="Boulevard" if id in ["shot","handgun","rack"] else "Master"
+			a.bus="Weapons" if id in ["rack","action","detent","load","cloth","magfloor","handgun"] else "Master"
 			a.volume_db=db
 			a.stream=sfx[id]
 			a.pitch_scale=speed
@@ -204,6 +217,19 @@ func options(first=false):
 	var config=files.opts
 	AudioServer.set_bus_volume_db(0,linear_to_db(config.Audio*.097))
 	weather.quality(config.Graphics)
+	effects.gore=config.Gore
+	var vp=get_viewport()
+	var aa=config["Anti-aliasing"]
+	if !weather.strong and aa!=2:aa=-1
+	if optic:optic.target.msaa_3d=Viewport.MSAA_2X if config.Graphics>=1 else Viewport.MSAA_DISABLED
+	if aa!=1:vp.use_taa=false
+	vp.msaa_3d=Viewport.MSAA_2X if aa==2 else Viewport.MSAA_DISABLED
+	if weather.strong:vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if aa==0 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if aa==3 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale=.70 if aa==3 else 1.
+	if aa==1:vp.use_taa=true
+	vp.fsr_sharpness=.38
+	vp.mesh_lod_threshold=[2.5,1.8,1.3,1.,.75][config.Graphics]
 	weather.lighting(config.Lighting==1)
 	weather.focus(mode in ["Terminal","Confirm","Lost"])
 	street.quality(config.Graphics,weather.strong)
@@ -360,6 +386,9 @@ func start(resume=false):
 			var e=spawn(Vector3(r[0],0,r[1]),bool(r[4]),int(r[2]))
 			e.hp=r[3]
 			if snapshot.has("injured"):e.injured=int(snapshot.injured[crowd.size()-1])
+			if snapshot.has("loss") and effects.gore==2:
+				for id in range(2,6):
+					if int(snapshot.loss[crowd.size()-1]) & (1<<id):e.sections.cut(e,id,false)
 		siege.restore(snapshot)
 	else:
 		siege.begin()
@@ -415,10 +444,10 @@ func impact(r,harm):
 		target.contact(r.position,dir,joint)
 		target.struck(harm,critical)
 		fatal=target.hp<=0
-		indicator=.25 if fatal else (.205 if critical else .168)
-		play("crown" if critical else ("finishhit" if fatal else "bodymark"),-6.,randf_range(.96,1.04))
+		indicator=arms.tune.kill_seconds if fatal else (arms.tune.critical_seconds if critical else arms.tune.hit_seconds)
+		play("crown" if critical else ("finishhit" if fatal else "bodymark"),arms.tune.hit_volume,randf_range(.96,1.04))
 		if fatal and critical:play("finishhit",-10.,randf_range(.96,1.04))
-		noise("fluid",r.position,-6. if critical else -10.,randf_range(.88,1.12))
+		if effects.gore>0:noise("fluid",r.position,-6. if critical else -10.,randf_range(.88,1.12))
 		effects.wound(self,r.position,dir,critical,fatal,target)
 		return
 	effects.hit(r.position,r.normal,false)
@@ -723,6 +752,10 @@ func _physics_process(dt):
 			z.queue_free()
 		if mode!="Street":return
 	siege.count()
+	next_vapor-=dt
+	if next_vapor<=0. and wind_mix>.52 and arms.weight<.2:
+		next_vapor=randf_range(3.,4.7)
+		effects.jets.emit(effects,"breath",eye.to_global(Vector3(-.105,-.18,-.34)),-eye.global_basis.z)
 	effects.tick(dt)
 	for sound in attached.keys():
 		var pair=attached[sound]
@@ -787,6 +820,7 @@ func shutdown():
 	for a in flat+positional+ambient+[storm]:
 		a.stop()
 		a.stream=null
+	for a in mix.voices.values():a.stop()
 	sfx.clear()
 	while Time.get_ticks_msec()-start_ms<506:await get_tree().process_frame
 	get_tree().quit()

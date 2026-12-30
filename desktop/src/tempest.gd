@@ -1,8 +1,10 @@
 extends Node3D
-var world=Environment.new()
+var night=preload("res://Night.tres")
+var world=night.duplicate(true)
 var moon=DirectionalLight3D.new()
 var splash=GPUParticles3D.new()
-var drops=CPUParticles3D.new()
+var drops=GPUParticles3D.new()
+var rainfall=ParticleProcessMaterial.new()
 var sky_mat=ShaderMaterial.new()
 var strong=RenderingServer.get_current_rendering_method()=="forward_plus"
 var last_energy=0.
@@ -26,13 +28,21 @@ func lighting(day):
 	world.tonemap_exposure=(.89 if strong else .82) if day else (.98 if strong else .92)
 	world.ambient_light_color=Color("a8b1b2" if day else "90adcf")
 	world.ambient_light_energy=(.72 if strong else .61) if day else (.66 if strong else .63)
-	world.fog_density*=1.04 if day else 1.
+	world.fog_density=(.0053 if day else night.fog_density) if strong and world.volumetric_fog_enabled else (.012 if day else .014)
+	if !day:
+		world.ambient_light_color=night.ambient_light_color
+		world.ambient_light_sky_contribution=night.ambient_light_sky_contribution
+		world.ambient_light_energy=night.ambient_light_energy
+		world.fog_light_color=night.fog_light_color
+		world.fog_light_energy=night.fog_light_energy
+		world.tonemap_exposure=night.tonemap_exposure if strong else 1.03
 	if strong:world.volumetric_fog_albedo=Color("dad8c9" if day else "b3c1d9")
+	if strong and !day:world.volumetric_fog_albedo=night.volumetric_fog_albedo
 func wind(cam,velocity,shelter,dive):
 	streaks.visible=shelter>.5 and splash.emitting
 	if !streaks.visible:return
 	streaks.global_position=cam.global_position
-	var flow=drops.direction.normalized()*16.-velocity
+	var flow=rainfall.direction.normalized()*16.-velocity
 	var rush=clampf(velocity.length()*.1+dive,.0,1.)
 	streaks.direction=flow.normalized()
 	streaks.initial_velocity_min=.88*flow.length()
@@ -59,7 +69,7 @@ func setup(cam):
 	world.ambient_light_sky_contribution=.31
 	world.ambient_light_energy=.66
 	world.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
-	world.tonemap_mode=Environment.TONE_MAPPER_ACES
+	world.tonemap_mode=night.tonemap_mode
 	world.tonemap_exposure=.98
 	world.fog_enabled=true
 	world.fog_light_color=Color("69879f")
@@ -71,8 +81,8 @@ func setup(cam):
 	if strong:
 		world.volumetric_fog_length=60.
 		world.volumetric_fog_albedo=Color("b3c1d9")
-		world.volumetric_fog_density=.0091
-		world.volumetric_fog_ambient_inject=.28
+		world.volumetric_fog_density=night.volumetric_fog_density
+		world.volumetric_fog_ambient_inject=night.volumetric_fog_ambient_inject
 		world.volumetric_fog_sky_affect=.21
 		world.volumetric_fog_temporal_reprojection_amount=.78
 		world.ssr_max_steps=48
@@ -80,11 +90,11 @@ func setup(cam):
 		world.ssr_fade_out=1.3
 		world.ssr_depth_tolerance=.41
 		world.glow_enabled=true
-		world.glow_intensity=.66
-		world.glow_bloom=.045
-		world.glow_hdr_threshold=1.02
-		world.ssao_radius=1.1
-		world.ssao_intensity=1.61
+		world.glow_intensity=night.glow_intensity
+		world.glow_bloom=night.glow_bloom
+		world.glow_hdr_threshold=night.glow_hdr_threshold
+		world.ssao_radius=night.ssao_radius
+		world.ssao_intensity=night.ssao_intensity
 		for i in range(5):
 			var patch=FogVolume.new()
 			patch.position=Vector3(0,.8,-i*17.)
@@ -112,24 +122,27 @@ func setup(cam):
 	var bounce=DirectionalLight3D.new()
 	bounce.rotation_degrees=Vector3(-24,16,0)
 	bounce.light_color=Color("f1e2d4")
-	bounce.light_energy=.78
+	bounce.light_energy=1.09
 	bounce.light_specular=.32
 	bounce.light_volumetric_fog_energy=.0
-	bounce.light_cull_mask=6
+	bounce.light_cull_mask=4
 	add_child(bounce)
 	add_child(drops)
+	drops.process_material=rainfall
+	drops.visibility_aabb=AABB(Vector3(-16,-24,-16),Vector3(35,30,35))
+	drops.fixed_fps=0
 	drops.lifetime=.89
 	drops.amount=1950
-	drops.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
-	drops.emission_box_extents=Vector3(12,2.1,12)
-	drops.direction=Vector3(.21,-1.,-.06)
-	drops.spread=3
-	drops.gravity=Vector3(.1,-4.,0)
-	drops.initial_velocity_min=14.
-	drops.initial_velocity_max=19.
-	drops.mesh=BoxMesh.new()
-	drops.mesh.size=Vector3(.0047,.256,.0047)
-	drops.particle_flag_align_y=true
+	rainfall.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	rainfall.emission_box_extents=Vector3(12,2.1,12)
+	rainfall.direction=Vector3(.21,-1.,-.06)
+	rainfall.spread=3
+	rainfall.gravity=Vector3(.1,-4.,0)
+	rainfall.initial_velocity_min=14.
+	rainfall.initial_velocity_max=19.
+	drops.draw_pass_1=BoxMesh.new()
+	drops.draw_pass_1.size=Vector3(.0047,.256,.0047)
+	rainfall.particle_flag_align_y=true
 	drops.local_coords=false
 	drops.preprocess=.84
 	drops.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -175,7 +188,7 @@ func quality(n):
 		world.ssr_enabled=n>=1
 		world.ssao_enabled=n>=2
 		high=n>=2
-		world.ssil_enabled=n>=2
+		world.ssil_enabled=n>=3
 		world.ssil_radius=2.65
 		world.ssil_intensity=1.35
 		world.sdfgi_cascades=4
@@ -185,13 +198,10 @@ func quality(n):
 		world.sdfgi_enabled=n>=3
 		world.sdfgi_min_cell_size=.22 if n==4 else .32
 		world.volumetric_fog_length=76. if n==4 else 60.
-		get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if n>0 else Viewport.SCREEN_SPACE_AA_DISABLED
-		world.ssr_max_steps=100 if n==4 else (68 if n>=2 else 32)
+		world.ssr_max_steps=72 if n==4 else (42 if n>=2 else 24)
 	else:
 		world.ambient_light_energy=.63
 		world.tonemap_exposure=.92
-	get_viewport().msaa_3d=Viewport.MSAA_4X if n==4 else (Viewport.MSAA_2X if !strong and n==3 else Viewport.MSAA_DISABLED)
-	get_viewport().mesh_lod_threshold=[3.,2.,1.35,1.,.75][n]
 	moon.shadow_enabled=n>=1
 	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if n>=3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.shadow_normal_bias=.58
@@ -200,11 +210,10 @@ func quality(n):
 	moon.directional_shadow_split_3=.54
 	streaks.amount=[16,115,187,226,274][n]
 	streaks.emitting=n>=1
-	moon.directional_shadow_max_distance=[18,26,38,53,66][n]
+	moon.directional_shadow_max_distance=[16,24,33,46,60][n]
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
 	drops.amount=[870,1700,2600,3200,4100][n]
-	get_viewport().scaling_3d_scale=[.72,.89,1.,1.,1.][n]
 	world.fog_density=.0053 if n>=1 and strong else .013
 func update(dt,cam,reduce):
 	time+=dt
@@ -223,7 +232,7 @@ func update(dt,cam,reduce):
 	if !is_equal_approx(energy,last_energy):
 		sky_mat.set_shader_parameter("flash",energy)
 		last_energy=energy
-	drops.direction=Vector3(.32+.16*sin(.77*time)+.1*sin(1.37*time),-1.,-.12)
+	rainfall.direction=Vector3(.32+.16*sin(.77*time)+.1*sin(1.37*time),-1.,-.12)
 	if delay>0:
 		delay-=dt
 		return delay<=0

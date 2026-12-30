@@ -42,3 +42,17 @@ Use Godot 4.8 and matching Windows export templates with the Windows Desktop pre
 7.2.1 adds a per-shell counter and distinguishes cycling from inserting rounds. The first download of 7.2.0 includes the combined rig, the corrected below-frame shell pickup and the complete AKM. The previous branch snapshot 50772f2 retains 7.1.1 and its separate feed.
 
 Run the gameplay tests with `godot --headless --path desktop --script res://tests/feedback.gd -- qa` in a complete asset checkout. Run the external desktop/tests/updates_test.gd script against the original 7.2.0 main pack with FEED pointing at the absolute signed feed directory and TEST_MODE set to stage then patched, using a fresh user data directory.
+
+## Windows 7.2.2
+
+The automatic and semi-auto profiles now draw the original shotgun gloves and sleeves. The AKM rig still drives the wrists and fingers but its bare mesh is hidden. The pump keeps its authored hand tracks. The separate layer 2 camera uses 59° at rest and 56° in ADS. It draws on top of the street with an independent near plane. Magazine sounds follow the grip, release, spare, seat and action events.
+
+Select Handling.tres in Godot to adjust viewmodel framing, sight positions, inertia, spring damping, feedback and muzzle effects. See src/weapon_mix.gd for channel levels, limiter, randomization and polyphony. Night.tres is the Environment resource for the world camera. Tune exposure, ambient tint and energy, fog, bloom and SSAO there. The weather script controls the runtime quality flags.
+
+Settings > Lighting > Night uses ACES with cool fill, warm street lights and fire. Low disables planar reflections and moon shadows. Medium adds short shadow cascades, planar reflections, SSR and volumetric fog on Forward+. High adds SSAO and alternating fire shadows. Ultra and Cinematic enable SSIL and SDFGI. FSR 2 renders the street at 70 percent per axis before scaling to the chosen resolution. The viewmodel stays native. Compatibility offers off or 2x MSAA.
+
+Gore defaults to Normal. Off suppresses new blood effects. Extreme enables lethal head removal and close shotgun limb damage. Existing debris and stains expire on their own. The six surface sets are derived once from the original indexed skin before play. The intact model stays in use until the first separation. A leg injury can force crawling at any setting.
+
+Run the combat73, feedback and shotgun_test scripts with -- qa in separate disposable test profiles. For the dry 30-shot comparison, run qa/mix_test.gd in separate processes with and without -- new. The fixture keeps the same master limiter across runs and samples before and after it. Use mix_layers.py with the complete project's directory to regenerate the five one-shots from the original recordings. The update contains no replacement source GLBs.
+
+The qa visual scripts require Godot 4.8, a complete desktop project, a writable SHOTS directory with a trailing slash, and -- qa. Run with a fixed 60 Hz simulation. For all reload frames set ALL=1 with studio73.gd. The controlled AA test mini73.gd uses a small section of boulevard geometry and a moving camera. It is not a GPU benchmark for the full map.

@@ -1,0 +1,77 @@
+extends RefCounted
+# Small static batches per block so the occluders can reject the next street.
+static func batch(street,mesh,poses,range_end,shadow):
+	var m=MultiMesh.new()
+	m.transform_format=MultiMesh.TRANSFORM_3D
+	m.mesh=mesh
+	m.instance_count=poses.size()
+	for i in poses.size():m.set_instance_transform(i,poses[i])
+	var n=MultiMeshInstance3D.new()
+	n.multimesh=m
+	n.visibility_range_end=range_end
+	n.visibility_range_end_margin=2.
+	if !shadow:n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	street.add_child(n)
+static func fill(street):
+	var rng=RandomNumberGenerator.new()
+	rng.seed=739
+	var page=PlaneMesh.new()
+	page.size=Vector2(.186,.265)
+	var paper=StandardMaterial3D.new()
+	paper.albedo_texture=preload("res://pbr/poster.png")
+	paper.albedo_color=Color("afa690")
+	paper.roughness=.76
+	page.material=paper
+	# Use the imported sack silhouette with the canvas material on the berms.
+	var prop=load("res://models/cement_bag.glb").instantiate()
+	var inst=prop.find_children("*","MeshInstance3D",true,false)[0]
+	var sack=inst.mesh.duplicate()
+	var cloth=ORMMaterial3D.new()
+	cloth.albedo_texture=preload("res://pbr/cloth_diff.jpg")
+	cloth.albedo_color=Color("98896b")
+	cloth.orm_texture=preload("res://pbr/cloth_arm.jpg")
+	cloth.normal_enabled=true
+	cloth.normal_texture=preload("res://pbr/cloth_nor_gl.jpg")
+	cloth.normal_scale=.58
+	for i in sack.get_surface_count():sack.surface_set_material(i,cloth)
+	var box=sack.get_aabb()
+	prop.free()
+	for zone in 5:
+		var list=[]
+		for i in 38:
+			var x=rng.randf_range(3.,8.15)*(1. if i%2 else -1.)
+			var p=Vector3(x,.037+rng.randf_range(0.,.005),13.-zone*17.-rng.randf_range(0.,16.8))
+			list.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.74,1.31)),p))
+		batch(street,page,list,22.,false)
+	for p in [Vector3(-7.3,0,3.8),Vector3(8.,0,-22.3),Vector3(-6.3,0,-38.1),Vector3(8.15,0,-58.1)]:
+		var list=[]
+		for row in 4:
+			for k in 4-row%2:
+				var pos=p+Vector3((k-1.5+row%2*.5)*.51,.112+row*.17,.08*sin(k)+.044*row)
+				var basis=Basis(Vector3.UP,rng.randf_range(-.19,.19))*Basis.from_scale(Vector3(.56,.225,.41)/box.size)
+				list.append(Transform3D(basis,pos-basis*box.get_center()))
+		batch(street,sack,list,35.,true)
+		street.cover(p+Vector3(0,.35,.08),Vector3(2.,.7,.45))
+	if RenderingServer.get_current_rendering_method()!="forward_plus":return
+	var mask=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
+	var noise=FastNoiseLite.new()
+	noise.frequency=.037
+	for y in 256:
+		for x in 256:
+			var d=Vector2(x-128,y-128).length()/128.
+			var grit=absf(noise.get_noise_2d(x,y))
+			var alpha=(1.-smoothstep(.58,1.,d))*(.2+.67*(1.-smoothstep(.008,.038,grit)))
+			mask.set_pixel(x,y,Color(.13,.095,.073,alpha))
+	mask.generate_mipmaps()
+	var tex=ImageTexture.create_from_image(mask)
+	for i in 29:
+		var n=Decal.new()
+		n.texture_albedo=tex
+		n.position=Vector3(rng.randf_range(-7.,7.),.041,rng.randf_range(-67.,14.))
+		n.rotation.y=rng.randf()*TAU
+		n.size=Vector3(2.1,.14,2.4)
+		n.cull_mask=1
+		n.distance_fade_enabled=true
+		n.distance_fade_begin=18.
+		n.distance_fade_length=6.
+		street.add_child(n)

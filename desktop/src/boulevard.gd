@@ -70,6 +70,7 @@ func build():
 	tram()
 	outposts()
 	dressing.furnish(self)
+	preload("res://src/strewn.gd").fill(self)
 	# Pools of reflected local light at the junction, station and evacuation line.
 	for z in [6.,-15.,-41.,-64.]:
 		var probe=ReflectionProbe.new()
@@ -128,7 +129,7 @@ func quality(n,forward):
 	pools.quality(n)
 	for lamp in searchlights:
 		lamp.get_node("Shaft").visible=!forward or n==0
-		lamp.shadow_enabled=n>=2
+		lamp.shadow_enabled=forward and n>=3
 		lamp.distance_fade_shadow=16.
 		lamp.shadow_blur=1.7
 		lamp.light_volumetric_fog_energy=4.18
@@ -137,6 +138,7 @@ func quality(n,forward):
 	for i in fires.size():
 		var lamp=fires[i]
 		lamp.shadow_enabled=forward and n>=2 and i%2==1
+		lamp.shadow_blur=1.6
 		lamp.distance_fade_shadow=10.
 func area(p,s,filled):
 	var x=ceili(p.x-s.x*.5-.48)
@@ -457,9 +459,13 @@ func burn(p,size):
 		panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		panel.extra_cull_margin=6.
 		add_child(panel)
+	for kind in ["ember","smoke","flame"]:
+		var particles=preload("res://src/plumes.gd").make(self,kind,true)
+		particles.position=p+Vector3.UP*(1.21 if kind=="smoke" else .28)
+		particles.emitting=true
 	var sparks=CPUParticles3D.new()
 	sparks.position=p
-	sparks.amount=79
+	sparks.amount=14
 	sparks.preprocess=1.14
 	sparks.lifetime=1.92
 	sparks.direction=Vector3(.12,1,0)

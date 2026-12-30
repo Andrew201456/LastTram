@@ -18,6 +18,31 @@ var upper=preload("res://src/upper.gd").new()
 var regions=preload("res://src/regions.gd").new()
 var physics
 var injured=-1
+var sections=preload("res://src/sections.gd").new()
+var crawl=0.
+var damage_power=1.
+var death_style=0
+func crawl_pose(dt):
+	crawl=move_toward(crawl,1.,dt*1.65)
+	var k=smoothstep(0.,1.,crawl)
+	var t=clock*4.55
+	var root=bones.get_bone_pose_position(0)
+	bones.set_bone_pose_position(0,root.lerp(Vector3(.048*sin(t),.192+.023*absf(sin(t)),0.),k))
+	for i in [0,1,2,3,4,6,7,10,11,13,14,16,17]:
+		var aim=Vector3.ZERO
+		var cycle=sin(t+(PI if i in [10,11,16,17] else 0.))
+		match i:
+			0:aim=Vector3(1.38,.075*sin(t),.06*cos(t))
+			1:aim.x=-.06
+			2:aim=Vector3(-.21,.17*sin(t),.045)
+			3:aim.x=-.58
+			4:aim.x=-.49
+			6,10:aim=Vector3(-2.01-.44*cycle-.37*sin(PI*swing/.81),.0,.34 if i==6 else -.34)
+			7,11:aim.x=-.72+.44*cycle
+			13,16:aim=Vector3(.09,.0,(.185+.08*cycle)*(1. if i==13 else -1.))
+			14,17:aim.x=.11+.06*cycle
+		bones.set_bone_pose_rotation(i,bones.get_bone_pose_rotation(i).slerp(Quaternion.from_euler(aim),k))
+
 var quirk=0.
 var hitstop=0.
 var recoil_push=Vector3.ZERO
@@ -161,6 +186,7 @@ func spawn(world,p,n,rush):
 		bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
 	bones.reset_bone_poses()
 	body=actor.attach(bones)
+	sections.prepare(body)
 	footing=MeshInstance3D.new()
 	footing.mesh=PlaneMesh.new()
 	footing.mesh.size=Vector2(1.05,.87)
@@ -183,6 +209,7 @@ func pose(dt,speed):
 	var d2=position.distance_squared_to(game.hero.position)
 	capture.apply(self,dt,speed)
 	upper.update(self,dt,sqrt(d2))
+	if injured>=13:crawl_pose(dt)
 	if physics:physics.partial(self,dt)
 func contact(p,travel,region=-1):
 	physics_pose()
@@ -200,6 +227,7 @@ func contact(p,travel,region=-1):
 	
 	var point=pt
 	if region<0:point.z=clampf(point.z,-.113,.113)
+	if game.effects.gore==0:return
 	wounds.append([hit_joint,bones.get_bone_global_pose(hit_joint).affine_inverse()*bones.to_local(to_global(point))])
 	if wounds.size()>4:wounds.pop_front()
 	update_wounds()
@@ -222,9 +250,24 @@ func struck(harm,head):
 	if !physics:
 		physics=preload("res://src/active_fall.gd").new()
 		physics.setup(self)
+	damage_power=clampf(harm/35.,.64,1.35)*(1.32 if game.arms.slot==2 else 1.)
+	if hp<=0:
+		corpse=physics
+		death_style=game.effects.register(self)
+		dying_side=1. if death_style in [0,2] else -1.
 	physics.impulse(self,hp<=0)
 	hitstop=.053 if head else .036
 	if hit_joint>=13:injured=hit_joint
+	if game.effects.gore==2:
+		var close=game.arms.slot==2 and game.eye.global_position.distance_squared_to(hit_position)<42.25
+		var id=1 if hp<=0 and head else 0
+		if close and !head:
+			if hit_joint in [6,7,8]:id=2
+			elif hit_joint in [10,11,12]:id=3
+			elif hit_joint>=13:id=4 if hit_joint<16 else 5
+		if id:
+			sections.cut(self,id)
+			game.noise("fracture",hit_position,-8.,randf_range(.8,1.15))
 	recoil_push=vector.slide(Vector3.UP)*(1.85 if head else (1.31 if hit_joint<5 else .91))
 	count_hit+=1
 	stagger=.29
@@ -245,6 +288,10 @@ func struck(harm,head):
 	elif count_hit%2:call_out(2,-13,1.17)
 func tick(dt):
 	physics_pose()
+	if hp<=0 and death>9.15:
+		var alpha=smoothstep(9.15,10.,death)
+		for mesh in actor.skeleton.find_children("*","MeshInstance3D",true,false):mesh.transparency=alpha
+		for cap in sections.caps:cap.scale=Vector3.ONE*maxf(.001,1.-alpha)
 	if settled_pose:
 		death+=dt
 		return
@@ -347,7 +394,7 @@ func step_game(dt):
 	var look=diff if visible_now else direction
 	if look.length()>.02:rotation.y=lerp_angle(rotation.y,atan2(look.x,look.z),minf(1.,dt*6.6))
 	var speed=pace*(1.+.119*sin(clock*3.1+serial)+.095*cos(phase)) if status=="Hunt" else (1.29 if status=="Listen" else .62)
-	if injured>=13:speed*=.47+.112*sin(phase)
+	if injured>=13:speed*=lerpf(.47,.22+.052*sin(clock*4.55),crawl)
 	var traction=direction*speed*(.43 if stagger>0 and hit_joint<5 else 1.)
 	velocity=velocity.move_toward(traction,dt*(16. if direction.is_zero_approx() else 9.2))
 	velocity.y=-1.

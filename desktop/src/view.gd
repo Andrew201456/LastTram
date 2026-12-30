@@ -30,6 +30,7 @@ var max_transfer_error=0.
 var max_transfer_angle=0.
 var reference=[]
 var local_rest=[]
+var gloves
 func marker(host,label):
 	var n=Marker3D.new()
 	n.name=label
@@ -227,6 +228,7 @@ func pose(f,reloading):
 			q=q.slerp(poses[423][2][l],reach)
 			hands.set_bone_pose_rotation(l,q)
 	palm.transform=hands.get_bone_global_pose(LH)
+	if gloves:gloves.sync()
 func solve(upper,fore,helper,wrist_id,target,frame):
 	var side=-1. if wrist_id==LH else 1.
 	var a=frame*reference[upper]

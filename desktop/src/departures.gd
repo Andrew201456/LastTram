@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=721
+const PANEL_REVISION=722
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -88,7 +88,8 @@ func activate(id,dir):
 			if id in g.files.commands:g.remapping=id
 			if id in g.files.opts:
 				var bound=g.files.RANGE[id]
-				g.files.opts[id]=wrapi(g.files.opts[id]+dir,bound[0],bound[1]+1)
+				if id=="Anti-aliasing" and !g.weather.strong:g.files.opts[id]=0 if g.files.opts[id]==2 else 2
+				else:g.files.opts[id]=wrapi(g.files.opts[id]+dir,bound[0],bound[1]+1)
 				g.files.remember()
 				g.options()
 func emblem(x,y,scale_factor=1.):
@@ -173,10 +174,12 @@ func page(g):
 				var n=g.files.opts[name]
 				var v=str(n)
 				if name=="Lighting":v=["NIGHT","OVERCAST"][n]
+				if name=="Gore":v=["OFF","NORMAL","EXTREME"][n]
+				if name=="Anti-aliasing":v=(["FXAA","TAA","MSAA 2X","FSR 2 QUALITY"][n] if g.weather.strong else ["OFF","OFF","MSAA 2X","OFF"][n])
 				if name=="Resolution":v=["DISPLAY","1920 x 1080","2560 x 1440","3840 x 2160"][n]
 				if name=="Graphics":v=["LOW","MEDIUM","HIGH","ULTRA","CINEMATIC"][n]
 				if name in ["Lightning","Camera sway","Fullscreen"]:v=["OFF","ON"][n]
-				option(name,name.to_upper(),120,295+60*i,744,53,"<   "+v+"   >")
+				option(name,name.to_upper(),120,283+52*i,744,47,"<   "+v+"   >")
 				i+=1
 			option("Back","BACK",120,912,744)
 			option("Controls","KEYBOARD AND MOUSE",1013,326,739)
@@ -188,7 +191,7 @@ func page(g):
 			type("Forward+   /   Vulkan" if g.weather.strong else ("WebGL 2   /   Browser" if OS.has_feature("web") else "OpenGL compatibility"),1013,633,24)
 			var high=g.weather.strong and g.files.opts.Graphics>0
 			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
-			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSIL"+("   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
+			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SSIL   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
 			type("Select left or right to adjust values.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)
 			type("AKM  BURNER    /    SHOTGUN  dreamyX    /    CC BY 4.0",1013,955,17,GRAY)
@@ -249,7 +252,7 @@ func overlay(g):
 		draw_circle(Vector2(960,540),2.,PAPER)
 		for a in 4:
 			var v=Vector2.RIGHT.rotated(a*PI/2)
-			var d=(9.+g.arms.recoil*164.+minf(g.hero.velocity.length(),6.)*1.6)*(1.-g.arms.weight*.7)
+			var d=(9.+absf(g.arms.spring_pos.z)*164.+minf(g.hero.velocity.length(),6.)*1.6)*(1.-g.arms.weight*.7)
 			stroke(Vector2(960,540)+v*d,Vector2(960,540)+v*(d+8.),PAPER,2.4)
 	if g.indicator>0.:
 		var remain=g.indicator/(.25 if g.fatal else (.205 if g.critical else .168))

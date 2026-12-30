@@ -1,5 +1,47 @@
 extends Node3D
 var fans=[]
+var gore=1
+var jets=preload("res://src/plumes.gd").new()
+var trails=[]
+var corpses=[]
+var variant=0
+func trail(a,b,life):
+	var span=a.distance_to(b)
+	if span<1.6:return
+	var ray
+	for candidate in trails:
+		if !candidate[0].visible:
+			ray=candidate
+			break
+	if !ray:
+		if trails.size()>=10:return
+		var m=MeshInstance3D.new()
+		m.mesh=BoxMesh.new()
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color=Color(4.,2.1,.74,.5)
+		m.material_override=mat
+		add_child(m)
+		ray=[m,life,life]
+		trails.append(ray)
+	ray[1]=life
+	ray[2]=life
+	ray[0].visible=true
+	ray[0].mesh.size=Vector3(.006,.006,minf(4.,span*.55))
+	ray[0].global_position=a.lerp(b,.55)
+	ray[0].look_at(b,Vector3.UP if absf(a.direction_to(b).y)<.99 else Vector3.RIGHT)
+func register(z):
+	var limit=[3,5,7,9,10][z.game.files.opts.Graphics]
+	corpses=corpses.filter(func(x):return is_instance_valid(x) and !x.corpse.sleeping)
+	while corpses.size()>=limit:
+		var old=corpses.pop_front()
+		old.corpse.retire()
+		old.death=maxf(old.death,9.1)
+	corpses.append(z)
+	variant=(variant+randi_range(1,3))%4
+	return variant
 var marks=[]
 var puffs=[]
 var burst=OmniLight3D.new()
@@ -11,6 +53,9 @@ func _ready():
 	burst.visible=false
 	add_child(burst)
 func reset():
+	jets.reset()
+	corpses.clear()
+	for ray in trails:ray[0].visible=false
 	for fan in fans:fan.queue_free()
 	fans.clear()
 	for item in loose:item[0].queue_free()
@@ -39,9 +84,11 @@ func cloud(p,span,life,velocity,hot,blood):
 	m.position=p
 	puffs.append([m,life,life,velocity])
 func hit(p,n,flesh):
+	if !flesh:jets.emit(self,"dust",p+n*.025,n)
 	cloud(p+n*.06,.64 if flesh else .47,.44,n*.51+Vector3.UP*.43,false,flesh)
 	stain(p,n,flesh,randf_range(.27,.58) if flesh else .147)
-func stain(p,n,flesh,width):
+func stain(p,n,flesh,width,pool=false):
+	if flesh and gore==0:return
 	if flesh and n.y>.93:
 		p=Vector3(p.x,.022+randf_range(.001,.004),p.z)
 		n=Vector3.UP
@@ -59,6 +106,12 @@ func stain(p,n,flesh,width):
 	mark.position=p+n*.003
 	mark.basis=Basis(Quaternion(Vector3.UP,n.normalized()))
 	marks.append(mark)
+	mark.set_meta("remaining",24. if flesh else 35.)
+	mark.set_meta("pool",pool)
+	if pool:mark.scale=Vector3.ONE*.15
+	if marks.size()>62:
+		var old=marks[marks.size()-63]
+		old.set_meta("remaining",minf(.52,old.get_meta("remaining")))
 	if marks.size()>80:marks.pop_front().queue_free()
 func explode(p,game):
 	burst.position=p
@@ -83,6 +136,20 @@ func explode(p,game):
 		var v=Vector3(randf_range(-4.,4.),randf_range(3.,10.),randf_range(-4.,4.))
 		game.particles.append([chip,randf_range(.43,1.43),v])
 func tick(dt):
+	for ray in trails:
+		if !ray[0].visible:continue
+		ray[1]-=dt
+		ray[0].visible=ray[1]>0.
+		ray[0].material_override.albedo_color.a=.58*maxf(0.,ray[1]/ray[2])
+	for i in range(marks.size()-1,-1,-1):
+		var m=marks[i]
+		var left=m.get_meta("remaining")-dt
+		m.set_meta("remaining",left)
+		if m.get_meta("pool"):m.scale=Vector3.ONE*lerpf(.15,1.,smoothstep(.0,3.7,24.-left))
+		if left<1.:m.material_override.set_shader_parameter("opacity",maxf(0.,left))
+		if left<=0:
+			m.queue_free()
+			marks.remove_at(i)
 	for i in range(fans.size()-1,-1,-1):
 		var fan=fans[i]
 		fan.tick(dt)
@@ -91,6 +158,9 @@ func tick(dt):
 			fans.remove_at(i)
 	for i in range(loose.size()-1,-1,-1):
 		loose[i][1]-=dt
+		if loose[i][1]<.53:
+			for m in loose[i][0].get_children():
+				if m is Node3D and !(m is CollisionShape3D):m.scale=Vector3.ONE*maxf(.001,loose[i][1]/.53)
 		if loose[i][1]<=0.:
 			loose[i][0].queue_free()
 			loose.remove_at(i)
@@ -184,10 +254,14 @@ func smoke_trail(origin,forward):
 	fog.restart()
 	fog.emitting=true
 func freeze_items(on):
+	jets.pause(on)
 	for item in loose:item[0].freeze=on
 	for emitter in smoke:emitter.speed_scale=0. if on else 1.
 
 func wound(game,p,dir,head,lethal,victim):
+	if gore==0:return
+	jets.emit(self,"spray",p,dir)
+	if gore==2 or head:jets.emit(self,"mist",p,dir)
 	while fans.size()>=10:fans.pop_front().queue_free()
 	var jet=preload("res://src/splatter.gd").new()
 	add_child(jet)
@@ -196,7 +270,7 @@ func wound(game,p,dir,head,lethal,victim):
 	cloud(p+dir*.09,.5 if head else .28,.235,dir*.87+Vector3.UP*.21,false,true)
 	var wall=game.line(p,p+dir*3.1,1)
 	if wall and wall.normal.y<.92:stain(wall.position,wall.normal,true,.66 if head else .34)
-	if lethal:stain(p+dir*.66,Vector3.UP,true,.84 if head else .59)
+	if lethal:stain(victim.global_position+dir*.38,Vector3.UP,true,1.34 if head else 1.05,true)
 	if !head:return
 	for i in (11 if lethal else 3):
 		var ivory=i%4!=3

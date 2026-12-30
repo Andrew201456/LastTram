@@ -5,6 +5,13 @@ const GUNS=[
 	{"model":"AKM","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219},
 	{"model":"SHOTGUN","capacity":6,"cadence":.87,"damage":19,"cone":.058,"lift":.071,"sound":"shot","length":.83}]
 const SG=2
+@export var tune:Resource=preload("res://Handling.tres")
+var spring_pos=Vector3.ZERO
+var spring_vel=Vector3.ZERO
+var angles=Vector3.ZERO
+var spin_vel=Vector3.ZERO
+var camera_vel=Vector3.ZERO
+var rounds=0
 var shotgun=preload("res://ShotgunViewmodel.tscn").instantiate()
 var akm=preload("res://src/view.gd").new()
 var feed_count=0
@@ -35,11 +42,11 @@ var timer=0.
 var exchange=0.
 var cooldown=0.
 var weight=0.
-var recoil=0.
+
 var kick=0.
 var sway=Vector2.ZERO
 var flash=0.
-var buck=0.
+
 var hurry=0.
 var inspect=0.
 var wall=0.
@@ -66,7 +73,7 @@ var punch=Vector3.ZERO
 var vibration=0.
 var drag=Vector2.ZERO
 var roll=0.
-var roll_impulse=0.
+
 var trace=RayCast3D.new()
 func mount(world):
 	trace.enabled=false
@@ -80,7 +87,7 @@ func mount(world):
 	bounce.light_cull_mask=2
 	bounce.position=Vector3(-.26,.31,.06)
 	bounce.omni_range=1.65
-	bounce.light_energy=.21 if OS.has_feature("web") else .53
+	bounce.light_energy=tune.fill_strength
 	bounce.light_color=Color("cadcef")
 	bounce.light_volumetric_fog_energy=0.
 	add_child(bounce)
@@ -88,21 +95,30 @@ func mount(world):
 		add_child(rig)
 		rig.mount()
 		rig.visible=false
+	akm.gloves=preload("res://src/glove_driver.gd").new()
+	akm.gloves.setup(akm,shotgun)
 	var star=Form.new()
 	for i in 7:
 		var rot=Vector3(.38*sin(i*TAU/7),.38*cos(i*TAU/7),0)
 		star.egg(Basis.from_euler(rot)*Vector3(0,0,-.071),Vector3(.026,.026,.186),ORANGE,rot,.03)
 	star.egg(Vector3(0,0,-.088),Vector3(.058,.055,.27),"fff5b4",Vector3.ZERO,.05)
 	flare=star.show(self,material,false)
+	flare.layers=2
 	flare.visible=false
-	muzzle.light_color=Color("ffb762")
-	muzzle.omni_range=6.
+	muzzle.layers=3
+	muzzle.light_color=tune.flash_tint
+	muzzle.omni_range=tune.flash_range
 	muzzle.light_energy=10.
 	muzzle.light_volumetric_fog_energy=.07
 	muzzle.visible=false
 	add_child(muzzle)
 	reset()
 func reset():
+	spring_pos=Vector3.ZERO
+	spring_vel=Vector3.ZERO
+	angles=Vector3.ZERO
+	spin_vel=Vector3.ZERO
+	camera_vel=Vector3.ZERO
 	akm.reset()
 	shotgun.reset()
 	feed_count=0
@@ -113,7 +129,6 @@ func reset():
 	vibration=0.
 	drag=Vector2.ZERO
 	roll=0.
-	roll_impulse=0.
 	drawn=false
 	last_slot=-1
 	first=0.
@@ -142,8 +157,6 @@ func reset():
 	flash=0.
 	sway=Vector2.ZERO
 	kick=0.
-	recoil=0.
-	buck=0.
 	weight=0.
 	select_rig()
 func select_rig():
@@ -259,6 +272,8 @@ func spread(w):
 		var scatter=Vector2.from_angle(angle+2.399963*i)*radius*sqrt(i/8.)*randf_range(.83,1.07)
 		var direction=game.eye.global_basis*Vector3(scatter.x,scatter.y,-1.).normalized()
 		var result=trace_shot(direction*65.)
+		if i==0 and tune.tracer_every>0:
+			game.effects.trail(flare.global_position,result.position if result else game.eye.global_position+direction*tune.tracer_distance,tune.tracer_life)
 		if !result:continue
 		var distance=game.eye.global_position.distance_to(result.position)
 		var damage=w.damage*lerpf(1.,.26,smoothstep(7.,38.,distance))
@@ -299,34 +314,31 @@ func shoot():
 		return
 	loaded[slot]-=1
 	idle=0.
-	game.play("action",-8.5,randf_range(.96,1.04))
+	game.mix.fire(slot==SG,game.wind_mix<.5)
+	rounds+=1
 	cooldown=w.cadence
-	recoil=w.lift
-	buck=randf_range(-.019,.019)
-	roll_impulse=randf_range(.025,.058)*(-1. if randf()<.5 else 1.)
-	var control=1.-.56*weight
-	punch+=Vector3(w.lift*.39,buck*.29,roll_impulse*.067)*control
-	punch=punch.limit_length(.037)
-	vibration=.065*control
-	game.pitch=clampf(game.pitch+w.lift*.091*control,-1.47,1.47)
-	flash=.03
+	var power=(tune.shotgun_scale if slot==SG else w.lift/.042)
+	var amount=power*lerpf(1.,tune.ads_scale,weight)
+	spring_vel+=tune.gun_impulse*amount*(.47 if slot==SG else 1.)
+	spin_vel+=Vector3(tune.pitch_impulse,randf_range(-1.,1.)*tune.lateral_impulse,randf_range(-1.,1.)*tune.roll_impulse)*amount*(.46 if slot==SG else 1.)
+	var control=lerpf(1.,tune.camera_ads_scale,weight)
+	camera_vel+=Vector3(tune.camera_impulse,randf_range(-tune.camera_yaw,tune.camera_yaw),randf_range(-tune.camera_roll,tune.camera_roll))*power*control
+	vibration=tune.shake_seconds*control
+	flash=tune.flash_seconds
 	flare.visible=true
 	muzzle.visible=true
 	first=0.
 	shot_age=0.
-	heat=minf(1.,heat+.21)
+	heat=minf(1.,heat+tune.shot_heat)
 	flare.position=view.point(view.MUZZLE)
 	flare.rotation.z=randf()*TAU
-	flare.scale=Vector3(randf_range(.67,1.15),randf_range(.58,1.1),randf_range(.69,1.46))
+	flare.scale=tune.flash_size*Vector3(randf_range(.67,1.15),randf_range(.58,1.1),randf_range(.69,1.46))
 	muzzle.position=flare.position
 	material.set_shader_parameter("burst",randf_range(.1,98.))
-	muzzle.light_energy=randf_range(3.9,6.6)
-	game.play(w.sound,-4,randf_range(.79,.86) if slot==SG else randf_range(.96,1.04))
-	if slot==SG:game.play("blast",-13.,randf_range(1.34,1.46))
-	game.noise("shot",flare.global_position,-15. if game.wind_mix<.5 else -23.,randf_range(.96,1.04))
+	muzzle.light_energy=randf_range(.74,1.17)*tune.flash_energy
 	game.attract(28)
 	game.effects.smoke_trail(flare.global_position,-global_basis.z)
-	if heat>.37:game.effects.cloud(flare.global_position,.18*heat,.16+heat*.26,Vector3.UP*.43-global_basis.z*.38,false,false)
+	if heat>tune.smoke_threshold:game.effects.cloud(flare.global_position,.18*heat*tune.smoke_gain,.16+heat*.26,Vector3.UP*.43-global_basis.z*.38,false,false)
 	if slot==SG:
 		spread(w)
 		return
@@ -336,13 +348,15 @@ func shoot():
 	casing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.add_child(casing)
 	casing.global_transform=Transform3D(global_basis.orthonormalized(),to_global(view.point(view.PORT))-global_basis*bounds.get_center())
-	var toss=global_basis*Vector3(randf_range(1.69,2.4),randf_range(1.,1.76),randf_range(.01,.61))
-	game.effects.discard(game,casing,bounds.get_center(),bounds.size,toss+game.hero.velocity*.45,Vector3(randf_range(17.,39.),-9.,randf_range(-32.,23.)),.009,3.8,"shell")
+	var toss=global_basis*Vector3(randf_range(.81,1.14)*tune.shell_force,randf_range(1.,1.76),randf_range(.01,.61))
+	game.effects.discard(game,casing,bounds.get_center(),bounds.size,toss+game.hero.velocity*.45,Vector3(randf_range(17.,39.),-9.,randf_range(-32.,23.)),.009,tune.casing_lifetime,"shell")
 	var off=Vector2.from_angle(randf()*TAU)*w.cone*sqrt(randf())*(1.-weight*.77)
 	if game.hero.velocity.length()>3.8:off*=1.68
 	var shot=game.eye.global_basis*Vector3(off.x,off.y,-1.)
 	var contact=trace_shot(shot*100.)
 	if contact:game.impact(contact,w.damage)
+	if tune.tracer_every>0 and rounds%tune.tracer_every==0:
+		game.effects.trail(flare.global_position,contact.position if contact else game.eye.global_position+shot*tune.tracer_distance,tune.tracer_life)
 func trace_shot(travel):
 	trace.target_position=game.eye.global_basis.inverse()*travel
 	trace.force_raycast_update()
@@ -366,7 +380,6 @@ func update(dt,walk,run):
 			switch_pending=-1
 			select_rig()
 			ads=0.
-			recoil=0.
 			weight=0.
 	incident=move_toward(incident,0.,dt*2.6)
 	shove=maxf(0.,shove-dt)
@@ -387,7 +400,7 @@ func update(dt,walk,run):
 	elif timer>0:
 		timer=maxf(0.,timer-dt)
 		var stage=1.-timer/total_reload
-		for cue in [[.1846,"detent"],[.2923,"cloth"],[.5323,"cloth"],[.846,"detent"],[.8585,"action"]]:
+		for cue in [[60./325.,"detent"],[95./325.,"cloth"],[173./325.,"cloth"],[279./325.,"detent"],[292./325.,"action"]]:
 			if clock_reload<cue[0] and stage>=cue[0]:game.play(cue[1],-9.,randf_range(.96,1.04))
 		clock_reload=stage
 		if timer==0.:
@@ -398,9 +411,9 @@ func update(dt,walk,run):
 			game.play("toggle",-10)
 	var bash=sin(PI*kick/.54)
 	var sight=game.held("Aim") and timer<=0 and exchange<=0 and kick<=0 and !run
-	ads=move_toward(ads,float(sight),dt*(4.88 if sight else 5.85))
+	ads=move_toward(ads,float(sight),dt*(1. if sight else 1.2)/maxf(.04,tune.ads_seconds))
 	weight=smoothstep(0.,1.,ads)
-	game.eye.fov=lerpf(float(game.files.opts.FOV)+game.sprint_blend*5.*game.files.opts["Camera sway"],51.,weight)
+	game.eye.fov=lerpf(float(game.files.opts.FOV)+game.sprint_blend*5.*game.files.opts["Camera sway"],tune.aim_zoom,weight)+tune.fov_kick*absf(punch.x)/.019
 	if run or sight:
 		inspect=0.
 		ammo_check=0.
@@ -414,50 +427,56 @@ func update(dt,walk,run):
 	if falling and game.hero.is_on_floor():land=.09
 	falling=game.hero.velocity.y< -1.
 	land=move_toward(land,0.,dt*.56)
-	var stroke=recoil
-	recoil*=exp(-dt*(19. if !slot else 15.))
-	if recoil<.00012:recoil=0.
-	drag=drag.lerp(sway,1.-exp(-dt*23.))
-	roll=lerpf(roll,clampf(drag.x*4.8+game.bank*1.76,-.132,.132),1.-exp(-dt*13.))
-	buck=move_toward(buck,0.,dt*.24)
+	drag=drag.lerp(sway,1.-exp(-dt*tune.sway_lag))
+	roll=lerpf(roll,clampf(drag.x*4.8+game.bank*tune.strafe_tilt,-.132,.132),1.-exp(-dt*13.))
 	hurry=move_toward(hurry,float(run and timer<=0 and cooldown<=0 and !game.held("Fire")),dt*5.5)
-	var breathing=.0024*sin(game.minutes*2.08)*(1.-weight)
-	var base=Vector3(.148+walk.x,-.126+walk.y+breathing,-.351)
-	base+=Vector3(0,-land*.49+.012*float(game.low),.051*wall)
+	var breathing=tune.breathing*sin(game.minutes*2.08)*(1.-weight)
+	var base=tune.carry+Vector3(walk.x*tune.bob_strength,walk.y*tune.bob_strength+breathing,0.)
+	base+=Vector3(0,-land*.49+.012*float(game.low),0.)
 	base+=Vector3(-.091,-.025+.021*sin(game.walk*2.),.018)*hurry
-	var aim_pos=Vector3(0,-.077,-.358) if slot==SG else Vector3(0,-.056,-.402)
+	var aim_pos=tune.shotgun_aim if slot==SG else tune.rifle_aim
 	position=base.lerp(aim_pos,weight)+Vector3(0,0,-.18*bash)
 	rotation=Vector3((.014 if slot==SG else .002)*weight,.15*(1.-weight),bash*.67)+Vector3(-.19,.46,.39)*hurry
 	if timer>0. and slot==SG:
 		var elapsed=(total_reload-timer)/feed_scale
 		var hold=smoothstep(0.,shotgun.REACH,elapsed)*(1.-smoothstep(0.,shotgun.RETURN,elapsed-shotgun.REACH-shotgun.INSERT*feed_count))
-		position+=Vector3(-.052,.065,-.047)*hold
-		rotation+=Vector3(.0,.14,.13)*hold
+		position+=tune.tube_shift*hold
+		rotation+=tune.tube_angle*hold
 	elif timer>0.:
 		var carry=ramp(clock_reload,0.,.20,.69,1.)
-		position+=Vector3(-.016,.098,-.087)*carry
-		rotation.z-=.32*carry
-		rotation.y+=.21*carry
-		rotation.x+=.05*carry
-	rotation.x-=wall*.62+land*.93
+		position+=tune.reload_shift*carry
+		rotation+=tune.reload_angle*carry
+	rotation.x-=wall*.06*(1.-weight)+land*.93
 	rotation.z+=breathing*1.36+walk.x*.96
 	rotation.x+=walk.y*.57
 	watch=0. if slot==SG else maxf(watch,sin(PI*ammo_check/1.5))
 	position=position.lerp(Vector3(.039,-.093,-.247),watch)
 	rotation=rotation.lerp(Vector3(.21,.41,.38),watch)
-	sway*=exp(-dt*10.)
+	sway*=exp(-dt*tune.sway_decay)
 	var steady=(1.-weight*.91)*game.files.opts["Camera sway"]
 	var breath_t=game.minutes*1.71
-	var drift=Vector2(sin(breath_t),sin(breath_t*2.))*.00012*weight*game.files.opts["Camera sway"]
+	var drift=Vector2(sin(breath_t),sin(breath_t*2.))*tune.aim_drift*weight*game.files.opts["Camera sway"]
 	var follow=drag*steady+drift
-	var kickback=stroke*(1.-weight*.64)*(.25 if slot==SG else 1.)
-	position+=Vector3(follow.x,follow.y+kickback*.35,kickback*1.46)
-	rotation+=Vector3(kickback*(2.08 if slot else 1.52)+follow.y,follow.x*.93+buck*(1.-.82*weight),roll*steady+roll_impulse*kickback/w.lift)
+	var steps=ceili(minf(dt,.3)*180.)
+	var h=minf(dt,.3)/maxi(steps,1)
+	var w0=tune.gun_frequency
+	for j in steps:
+		spring_vel-=(spring_pos*w0*w0+spring_vel*2.*w0*tune.gun_damping)*h
+		spin_vel-=(angles*w0*w0+spin_vel*2.*w0*tune.gun_damping)*h
+		spring_pos+=spring_vel*h
+		angles+=spin_vel*h
+	position+=Vector3(follow.x,follow.y,0.)+spring_pos
+	rotation+=Vector3(follow.y,follow.x*.93,roll*steady)+angles
 
 func camera_kick(dt):
-	var shake=Vector3(sin(game.minutes*127.),cos(game.minutes*151.),sin(game.minutes*97.))*vibration*.039*game.files.opts["Camera sway"]
-	var force=punch+shake
-	punch*=exp(-dt*23.)
+	var shake=Vector3(sin(game.minutes*127.),cos(game.minutes*151.),sin(game.minutes*97.))*vibration*tune.shake/maxf(.001,tune.shake_seconds)*game.files.opts["Camera sway"]
+	var w=tune.camera_frequency
+	var n=maxi(1,ceili(minf(dt,.3)*180.))
+	var h=minf(dt,.3)/n
+	for i in n:
+		camera_vel-=(punch*w*w+camera_vel*2.*w*tune.camera_damping)*h
+		punch+=camera_vel*h
+	var force=punch.limit_length(.039)+shake
 	vibration=maxf(0.,vibration-dt)
 	return force
 
