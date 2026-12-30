@@ -101,6 +101,7 @@ func tick(dt):
 		g.play("clang",-7.,.85)
 		g.arms.pockets[0]=mini(999,g.arms.pockets[0]+45+g.wave*10)
 		g.arms.pockets[1]=mini(999,g.arms.pockets[1]+14+g.wave*3)
+		g.arms.pockets[2]=mini(999,g.arms.pockets[2]+6+g.wave)
 		g.bandages=mini(30,g.bandages+1)
 		g.message("Area clear     /     Ammunition replenished     +1 bandage")
 		g.save()

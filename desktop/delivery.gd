@@ -1,10 +1,10 @@
 extends Node
 # This module ships with the offline desktop build. Mount *before* loading
 # Square so its script dependencies are resolved from the selected version.
-const BASE="7.1.0"
-const FAMILY="lasttram-win64-710"
-const ROOT="user://desktop71/"
-const ORIGIN="https://raw.githubusercontent.com/Andrew201456/LastTram/windows/updates/desktop71/"
+const BASE="7.2.0"
+const FAMILY="lasttram-win64-720"
+const ROOT="user://desktop72/"
+const ORIGIN="https://raw.githubusercontent.com/Andrew201456/LastTram/windows/updates/desktop72/"
 const PUB="""-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxDaDXMeLEySe5n5F50X0
 u4I7Jv8PcqLNE72dIL1aEhAROE/9Dw+0mxBJuLgyxH8S03E9F4B7b/+NFc6rrV8s

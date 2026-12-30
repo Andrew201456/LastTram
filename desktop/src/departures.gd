@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=711
+const PANEL_REVISION=721
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -116,7 +116,7 @@ func _draw():
 	else:page(g)
 	if g.report:
 		box(1028,4,880,43,BLACK)
-		type("V "+(g.delivery.running if g.delivery else "7.1.0"),1052,34,21,PAPER)
+		type("V "+(g.delivery.running if g.delivery else "7.2.0"),1052,34,21,PAPER)
 		type("%d FPS    %d DRAWS    %d ACTIVE    %s"%[Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),g.siege.alive,RenderingServer.get_current_rendering_method().to_upper()],1880,34,21,SUN,MONO,1.)
 		var vram=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
@@ -143,7 +143,7 @@ func page(g):
 			option("Home","CANCEL",120,818)
 		box(120,991,545,2,Color("d4d5d361"))
 		type("21:46    •    LAST DEPARTURE",120,1032,21,GRAY)
-		type((g.delivery.running if g.delivery else "7.1.0")+"    /    SURVIVAL",1830,1032,20,PAPER,MONO,1.)
+		type((g.delivery.running if g.delivery else "7.2.0")+"    /    SURVIVAL",1830,1032,20,PAPER,MONO,1.)
 		return
 	box(0,0,1920,1080,Color("090d12eb"))
 	emblem(113,81,.69)
@@ -191,13 +191,13 @@ func page(g):
 			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSIL"+("   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
 			type("Select left or right to adjust values.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)
-			type("AKM FPS ANIMATION   /   BURNER   /   CC BY 4.0",1013,955,17,GRAY)
+			type("AKM  BURNER    /    SHOTGUN  dreamyX    /    CC BY 4.0",1013,955,17,GRAY)
 			type("ZOMBIE  David Glynch   /   Sketchfab Standard",1013,984,17,GRAY)
 		"Keys":
 			type("CONTROLS",108,250,109,PAPER,HEAD)
 			var j=0
 			for name in g.files.commands:
-				option(name,{"Rifle":"AKM   AUTO","Pistol":"AKM   SEMI"}.get(name,name.to_upper()),120+855*int(j/9),305+63*(j%9),803,55,"PRESS A KEY" if name==g.remapping else key_name(name))
+				option(name,{"Rifle":"AKM   AUTO","Pistol":"AKM   SEMI"}.get(name,name.to_upper()),120+855*int(j/10),305+60*(j%10),803,52,"PRESS A KEY" if name==g.remapping else key_name(name))
 				j+=1
 			option("Done","BACK",120,935,803)
 			option("Factory","RESET CONTROLS",975,935,803)
@@ -318,7 +318,11 @@ func overlay(g):
 		box(903,773,114,3,Color("14171dbb"))
 		box(903,773,114*clampf(a.clock_reload,0.,1.),3,SUN)
 	if a.timer>0 or !a.loaded[a.slot]:
-		type("RELOADING" if a.timer>0 else ("RELOAD   "+key_name("Reload") if a.pockets[a.slot] else "SWITCH WEAPON"),960,762,28,SUN,HEAD,.5)
+		var reload_text="RELOADING"
+		if a.timer>0 and a.slot==a.SG:
+			reload_text="LOADING   %d / %d"%[a.loaded[a.SG],a.GUNS[a.SG].capacity]
+			if a.fed==a.feed_count:reload_text="CYCLING" if a.empty else "READYING"
+		type(reload_text if a.timer>0 else ("RELOAD   "+key_name("Reload") if a.pockets[a.slot] else "SWITCH WEAPON"),960,762,28,SUN,HEAD,.5)
 	box(53,954,27,7,SIGNAL)
 	box(63,944,7,27,SIGNAL)
 	type("%d"%g.life,98,976,65,PAPER if g.life>=25 else SIGNAL,HEAD)
@@ -327,7 +331,7 @@ func overlay(g):
 		box(55+71*k,990,67,9,Color("121518bb"))
 		box(55+71*k,990,67*clampf(g.life/20.-k,0.,1.),9,PAPER if g.life>30 else SIGNAL)
 	box(55,1011,3.5*g.stamina,3,SUN)
-	type(a.GUNS[a.slot].model+"   /   "+("AUTO" if !a.slot else "SEMI"),1861,926,21,SUN,MONO,1.)
+	type(a.GUNS[a.slot].model+"   /   "+["AUTO","SEMI","PUMP"][a.slot],1861,926,21,SUN,MONO,1.)
 	var jump=clampf(a.cooldown/.1,0.,1.)
 	type("%02d"%a.loaded[a.slot],1740,1003-jump*7.,80,SIGNAL if a.loaded[a.slot]<6 else PAPER.lerp(SUN,jump),HEAD,1.)
 	var count=a.GUNS[a.slot].capacity

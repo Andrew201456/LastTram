@@ -17,6 +17,8 @@ func go():
 	g.set_physics_process(false)
 	g.set_process(false)
 	var a=g.arms
+	a.slot=0
+	a.select_rig()
 	await frames(5)
 	var e=g.crowd[0]
 	e.position=Vector3(0,0,10)

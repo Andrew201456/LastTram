@@ -12,7 +12,7 @@ out=Path(__file__).resolve().parent
 assert not a.key.resolve().is_relative_to(out)
 assert 0<a.serial<1000000000 and len(a.version.split('.'))==3 and all(str(int(q))==q and int(q)>=0 for q in a.version.split('.'))
 assert (out/'release.pub').read_bytes()==subprocess.check_output(['openssl','pkey','-in',a.key,'-pubout'])
-feed=out/'updates'/'desktop71'
+feed=out/'updates'/'desktop72'
 feed.mkdir(parents=True,exist_ok=True)
 target=feed/'latest.json'
 if target.is_file():
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as work:
     data=package.read_bytes()
 assert data.startswith(b'GDPC') and 32<len(data)<100*1024*1024
 sha=hashlib.sha256(data).hexdigest()
-manifest={'family':'lasttram-win64-710','serial':str(a.serial),'version':a.version,'bytes':str(len(data)),'sha256':sha}
+manifest={'family':'lasttram-win64-720','serial':str(a.serial),'version':a.version,'bytes':str(len(data)),'sha256':sha}
 msg=('\n'.join(manifest.values())+'\n').encode()
 sig=subprocess.check_output(['openssl','dgst','-sha256','-sign',a.key],input=msg)
 manifest['signature']=base64.b64encode(sig).decode()

@@ -330,9 +330,9 @@ func start(resume=false):
 	hero.position=Vector3(0,.025,14.1)
 	hero.velocity=Vector3.ZERO
 	arms.visible=true
-	arms.slot=0
-	arms.loaded=[30,14]
-	arms.pockets=[120,42]
+	arms.slot=arms.SG
+	arms.loaded=[30,14,6]
+	arms.pockets=[120,42,36]
 	beam.visible=false
 	street.car.position.z=-64.
 	if resume and files.valid(self,snapshot):
@@ -346,8 +346,9 @@ func start(resume=false):
 		beam.visible=bool(a[7])
 		var w=snapshot.weapon
 		arms.slot=int(w[0])
-		arms.loaded=[int(w[1]),int(w[2])]
-		arms.pockets=[int(w[3]),int(w[4])]
+		var tube=snapshot.get("shotgun",[6,36])
+		arms.loaded=[int(w[1]),int(w[2]),int(tube[0])]
+		arms.pockets=[int(w[3]),int(w[4]),int(tube[1])]
 		var q=snapshot.mission
 		remaining=q[0]
 		wave=int(q[1])
@@ -507,6 +508,7 @@ func use(id):
 	elif id.begins_with("ammo"):
 		arms.pockets[0]=mini(999,arms.pockets[0]+60)
 		arms.pockets[1]=mini(999,arms.pockets[1]+18)
+		arms.pockets[2]=mini(999,arms.pockets[2]+10)
 		message("Auto   +60      Semi   +18")
 	elif id in ["west","east"]:
 		message("Traction fuse secured. Check the evacuation map.")
@@ -518,6 +520,7 @@ func use(id):
 		remaining=48.
 		arms.pockets[0]=mini(999,arms.pockets[0]+105)
 		arms.pockets[1]=mini(999,arms.pockets[1]+42)
+		arms.pockets[2]=mini(999,arms.pockets[2]+18)
 		bandages=mini(30,bandages+1)
 		play("clang",-4)
 		message("Starter engaged. Hold out until the bell rings.")
@@ -579,7 +582,7 @@ func _input(e):
 	if action!=null:actions.append(action)
 	if code in [-4,-5]:
 		keys.erase(code)
-		if action==null:arms.switch_to(1-arms.slot)
+		if action==null:arms.switch_to(posmod(arms.slot+(1 if code==-5 else -1),arms.GUNS.size()))
 func command(id):
 	match id:
 		"Fire":arms.shoot()
@@ -588,6 +591,7 @@ func command(id):
 		"Reload":arms.reload()
 		"Rifle":arms.switch_to(0)
 		"Pistol":arms.switch_to(1)
+		"Shotgun":arms.switch_to(arms.SG)
 		"Strike":arms.melee()
 		"Jump":
 			if hero.is_on_floor() and !low:hero.velocity.y=4.35
