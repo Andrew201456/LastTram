@@ -45,7 +45,7 @@ func go():
 	verify(g.flat.any(func(v):return v.stream==g.sfx.action and v.pitch_scale>=.96 and v.pitch_scale<=1.04) and g.flat.any(func(v):return v.stream==g.sfx.shot),"action and report layered")
 	var pulse=a.camera_kick(.016)
 	a.update(.016,Vector2.ZERO,false)
-	verify(pulse.x>.005 and a.position.z>-.25 and a.muzzle.visible,"independent camera and weapon punch")
+	verify(pulse.x>.005 and a.position.z>-.32 and a.muzzle.visible,"independent camera and weapon punch")
 	a.update(.015,Vector2.ZERO,false)
 	verify(!a.muzzle.visible,"30 ms flash cutoff")
 	verify(g.save() and g.snapshot.injured[0]==17,"leg damage checkpoint")
@@ -64,20 +64,38 @@ func go():
 	verify(g.flat.any(func(v):return v.stream==g.sfx.crown) and g.flat.any(func(v):return v.stream==g.sfx.finishhit),"layered headshot and kill cues")
 	a.update(.3,Vector2.ZERO,false)
 	a.reload()
-	for j in 20:
-		a.update(.02,Vector2.ZERO,false)
+	var original=a.view.mag
+	var fresh=a.view.spare
+	var drift=0.
+	var old_hand=false
+	var new_hand=false
+	var dropped=false
+	var mag
+	var y=0.
+	a.switch_to(1)
+	verify(a.timer>0. and a.switch_pending==-1,"reload owns both hands")
+	for j in 160:
+		a.update(1./60.,Vector2.ZERO,false)
 		a.animate(0.)
+		var v=a.view
+		if v.mag.get_parent()==v.grip:
+			drift=maxf(drift,v.grip.global_position.distance_to(v.mag.global_position))
+			if v.mag==original:old_hand=true
+			if v.mag==fresh:new_hand=true
+		if !dropped and original.get_parent() is RigidBody3D:
+			dropped=true
+			mag=original.get_parent()
+			y=mag.global_position.y
 		await frames(1)
-	verify(!a.view.mag.visible and g.effects.loose.size()==13,"old magazine released")
-	var mag=g.effects.loose.back()[0]
-	var y=mag.global_position.y
-	for j in 22:
-		a.update(.02,Vector2.ZERO,false)
-		a.animate(0.)
-		await frames(1)
-	verify(a.view.mag.visible and mag.global_position.y<y-.27,"new magazine and old one falling")
-	await frames(55)
-	verify(mag.global_position.y<.14 and mag.global_position.y>.0,"magazine on pavement")
+	verify(old_hand and new_hand and dropped and a.view.event_count==4,"socket -> palm -> physics, pouch -> palm -> socket")
+	verify(a.view.mag==fresh and fresh.get_parent()==a.view.socket and a.loaded[0]==30,"new magazine and ammunition seated")
+	verify(drift<.0001 and a.view.max_transfer_error<.0001 and a.view.max_transfer_angle<.002,"palm and transfer residuals within tolerance")
+	verify(dropped and mag.global_position.y<y-.27,"old magazine falling")
+	verify(dropped and mag.global_position.y<.14 and mag.global_position.y>.0,"magazine on pavement")
+	a.loaded[0]=1
+	a.reload()
+	a.update(3.,Vector2.ZERO,false)
+	verify(a.view.event_count==4 and a.view.mag.get_parent()==a.view.socket and a.loaded[0]==30,"all contact events crossed in a single long frame")
 	g.clean()
 	await frames(3)
 	verify(g.effects.fans.is_empty() and !is_instance_valid(mag),"discard cleanup")

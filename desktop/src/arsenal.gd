@@ -1,8 +1,8 @@
 extends Node3D
 const Form=preload("res://src/foundry.gd")
 const GUNS=[
-	{"model":"M4A4","capacity":30,"cadence":.099,"reload":1.89,"damage":35,"cone":.013,"lift":.042,"sound":"shot","length":.765},
-	{"model":"M4A4","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219}]
+	{"model":"AKM","capacity":30,"cadence":.099,"reload":1.89,"damage":35,"cone":.013,"lift":.042,"sound":"shot","length":.765},
+	{"model":"AKM","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219}]
 const BLUED="292e33"
 const EDGE="737577"
 const BLACK="15181b"
@@ -90,6 +90,7 @@ func mount(world):
 	add_child(muzzle)
 	reset()
 func reset():
+	view.reset()
 	punch=Vector3.ZERO
 	vibration=0.
 	drag=Vector2.ZERO
@@ -133,7 +134,7 @@ func select_rig():
 func switch_to(n):
 	inspect=0.
 	ammo_check=0.
-	if n==slot or switch_pending>=0:return
+	if timer>0. or n==slot or switch_pending>=0:return
 	switch_pending=n
 	switch_time=.128
 	timer=0.
@@ -152,7 +153,8 @@ func reload():
 	ammo_check=.0
 	empty=loaded[slot]==0
 	emergency=adrenaline>.58 or game.life<32
-	total_reload=1.89 if emergency else 2.083333
+	total_reload=2.19 if emergency else 2.5
+	view.begin_reload()
 	timer=total_reload
 	clock_reload=0.
 	game.play("load",-13,1.89/total_reload)
@@ -213,22 +215,13 @@ func shoot():
 	game.effects.smoke_trail(flare.global_position,-global_basis.z)
 	if heat>.37:game.effects.cloud(flare.global_position,.18*heat,.16+heat*.26,Vector3.UP*.43-global_basis.z*.38,false,false)
 	var casing=MeshInstance3D.new()
-	casing.mesh=CylinderMesh.new()
-	casing.mesh.top_radius=.0047
-	casing.mesh.bottom_radius=.0054
-	casing.mesh.height=.019 if slot else .034
-	casing.mesh.radial_segments=9
-	casing.mesh.rings=0
-	var brass=StandardMaterial3D.new()
-	brass.albedo_color=Color("ca953f")
-	brass.metallic=.87
-	brass.roughness=.29
-	casing.material_override=brass
+	casing.mesh=view.brass.mesh
+	var bounds=casing.mesh.get_aabb()
 	casing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.add_child(casing)
-	casing.global_position=to_global(view.point(view.PORT))
+	casing.global_transform=Transform3D(global_basis.orthonormalized(),to_global(view.point(view.PORT))-global_basis*bounds.get_center())
 	var toss=global_basis*Vector3(randf_range(1.69,2.4),randf_range(1.,1.76),randf_range(.01,.61))
-	game.effects.discard(game,casing,Vector3.ZERO,Vector3(.011,casing.mesh.height,.011),toss+game.hero.velocity*.45,Vector3(randf_range(17.,39.),-9.,randf_range(-32.,23.)),.009,3.8,"shell")
+	game.effects.discard(game,casing,bounds.get_center(),bounds.size,toss+game.hero.velocity*.45,Vector3(randf_range(17.,39.),-9.,randf_range(-32.,23.)),.009,3.8,"shell")
 	var off=Vector2.from_angle(randf()*TAU)*w.cone*sqrt(randf())*(1.-weight*.77)
 	if game.hero.velocity.length()>3.8:off*=1.68
 	var shot=game.eye.global_basis*Vector3(off.x,off.y,-1.)
@@ -276,13 +269,11 @@ func update(dt,walk,run):
 	if timer>0:
 		timer=maxf(0.,timer-dt)
 		var stage=1.-timer/total_reload
-		if clock_reload<.171 and stage>=.171:
-			view.sample("Reload",.35625)
-			view.drop_magazine(game)
-		for cue in [[.078,"detent"],[.174,"cloth"],[.35,"cloth"],[.548,"detent"],[.79,"rack"]]:
+		for cue in [[.1846,"detent"],[.2923,"cloth"],[.5323,"cloth"],[.846,"detent"],[.8585,"action"]]:
 			if clock_reload<cue[0] and stage>=cue[0]:game.play(cue[1],-9.,randf_range(.96,1.04))
 		clock_reload=stage
 		if timer==0.:
+			view.reload_at(1.)
 			var n=mini(pockets[slot],w.capacity-loaded[slot])
 			pockets[slot]-=n
 			loaded[slot]+=n
@@ -313,15 +304,17 @@ func update(dt,walk,run):
 	buck=move_toward(buck,0.,dt*.24)
 	hurry=move_toward(hurry,float(run and timer<=0 and cooldown<=0 and !game.held("Fire")),dt*5.5)
 	var breathing=.0024*sin(game.minutes*2.08)*(1.-weight)
-	var base=Vector3(.151+walk.x,-.149+walk.y+breathing,-.302)
+	var base=Vector3(.148+walk.x,-.126+walk.y+breathing,-.351)
 	base+=Vector3(0,-land*.49+.012*float(game.low),.051*wall)
 	base+=Vector3(-.091,-.025+.021*sin(game.walk*2.),.018)*hurry
-	position=base.lerp(Vector3(0,-.073,-.245),weight)+Vector3(0,0,-.18*bash)
-	rotation=Vector3(.010*weight,.15*(1.-weight),bash*.67)+Vector3(-.19,.46,.39)*hurry
+	position=base.lerp(Vector3(0,-.056,-.402),weight)+Vector3(0,0,-.18*bash)
+	rotation=Vector3(.002*weight,.15*(1.-weight),bash*.67)+Vector3(-.19,.46,.39)*hurry
 	if timer>0.:
 		var carry=ramp(clock_reload,0.,.20,.69,1.)
-		position+=Vector3(-.018,.069,-.051)*carry
-		rotation.z-=.115*carry
+		position+=Vector3(-.016,.098,-.087)*carry
+		rotation.z-=.32*carry
+		rotation.y+=.21*carry
+		rotation.x+=.05*carry
 	rotation.x-=wall*.62+land*.93
 	rotation.z+=breathing*1.36+walk.x*.96
 	rotation.x+=walk.y*.57
@@ -360,7 +353,7 @@ func undo_render():
 	if drawn:transform=current
 	drawn=false
 func animate(offset):
-	if timer>0.:view.sample("Reload",2.083333*clampf(clock_reload-offset/total_reload,0.,1.))
+	if timer>0.:view.reload_at(clampf(clock_reload-offset/total_reload,0.,1.))
 	elif switch_pending>=0:view.sample("Hide",.625*clampf(1.-(switch_time+offset)/.128,0.,1.))
 	elif exchange>0.:view.sample("Take",.625*clampf(1.-(exchange+offset)/.192,0.,1.))
 	elif first>0. and shot_age>.45:view.sample("Take",clampf(.67-first-offset,0.,.625))

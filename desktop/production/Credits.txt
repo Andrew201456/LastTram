@@ -1,16 +1,11 @@
-First Person arms — DJMaesen (https://sketchfab.com/bumstrum)
-https://sketchfab.com/3d-models/first-person-arms-e3c42c05b22944e5839deb8e003f0987
-CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-first_person_arms.glb 6809250abb6e2e0b9f7b08ec21c64cc775c3fe7eeb858079eb70bd22797633ab
-
-Animated FPS M4A4 — JUST (https://sketchfab.com/teenjust500)
-https://sketchfab.com/3d-models/animated-fps-m4a4-a82fbbb731724390bc88d38940b8b01c
-CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-animated_fps_m4a4.glb f639eda6362168fb536781b0d445267e67f6099e932ff984ec5b1e802e34408d
+AKM FPS Animation — BURNER (https://sketchfab.com/Alexander_Ovelar)
+https://sketchfab.com/3d-models/akm-fps-animation-a0e1e52051294bebb8a716df9e69434d
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+akm_fps_animation.glb ca05ccb240598ae07624049dd2dabf88c3d83832cdebc9b41e4da4ba172f8392
 
 Zombie — David Glynch (https://sketchfab.com/yaveselyigolovastic)
 https://sketchfab.com/3d-models/zombie-6ff73b06cf63405d9557720c78cf5e0c
 SKETCHFAB Standard (https://sketchfab.com/licenses)
 zombie.glb a4790ac8d30b93c8761b38d0659e656daf9bb6230bcceeb91fa275af7edda7d7
 
-Source GLBs embedded verbatim. Runtime attachment, rig motion, game lighting and PBR channel bindings by Last Tram. No source geometry edits. M4A4 alternate sleeves and gloves hidden, motion used for First Person arms.
+Source GLBs embedded verbatim. Runtime attachment, rig motion, game lighting and PBR channel bindings by Last Tram. No source geometry edits. AKM playback retimed and constrained, magazine attachment and casing physics by Last Tram.

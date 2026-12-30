@@ -16,10 +16,10 @@ func go():
 	verify(d.game.loaded and d.game.mode=="Terminal","menu ready")
 	verify(d.game.delivery==d and d.game.snapshot is Dictionary,"boot wired")
 	print("BOOT ",d.running," serial ",d.serial," high ",d.high_water," directory ",OS.get_user_data_dir())
-	var actual=d.game.display.get_script().get_script_constant_map().get("PANEL_REVISION",610)
+	var actual=d.game.display.get_script().get_script_constant_map().get("PANEL_REVISION",710)
 	print("PANEL ",actual)
 	verify(d.serial==(1 if action=="patched" else 0),"expected build")
-	verify(actual==(611 if action=="patched" else 610),"resource override")
+	verify(actual==(711 if action=="patched" else 710),"resource override")
 	d.game.state("Settings")
 	d.game.display.queue_redraw()
 	for i in 4:await process_frame
@@ -31,7 +31,7 @@ func go():
 		verify(!parsed.is_empty(),"manifest signature")
 		if parsed.is_empty():quit(2);return
 		var copy=parsed.duplicate()
-		copy.version="6.1.9"
+		copy.version="7.1.9"
 		verify(d.parse(JSON.stringify(copy).to_utf8_buffer()).is_empty(),"reject forged version")
 		copy=parsed.duplicate()
 		copy.sha256="f".repeat(64)
@@ -47,7 +47,7 @@ func go():
 			for i in 3000:
 				if !d.busy:break
 				await process_frame
-			verify(d.pending=="6.1.1" and d.running=="6.1.0" and !d.busy,"staged for next launch")
+			verify(d.pending=="7.1.1" and d.running=="7.1.0" and !d.busy,"staged for next launch")
 		else:
 			d.busy=true
 			d.response(0,200,[],document)
@@ -58,7 +58,7 @@ func go():
 			if !d.busy:break
 			await process_frame
 		print("STATUS ",d.message," ",d.pending)
-		verify(d.pending=="6.1.1","real remote staged")
+		verify(d.pending=="7.1.1","real remote staged")
 	elif action=="offline":
 		d.game.display.activate("Update",1)
 		verify(d.requested,"manual pressed")

@@ -31,24 +31,11 @@ static func instance(id):
 			m.layers=5
 			m.custom_aabb=AABB(Vector3(-3,-6,-3),Vector3(6,9,6))
 	else:
-		var corrected
 		for m in root.find_children("*","MeshInstance3D",true,false):
 			m.layers=2
 			m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.ignore_occlusion_culling=true
 			m.extra_cull_margin=10.
-			if id=="animated_fps_m4a4":
-				m.visible=m.mesh.surface_get_material(0).resource_name=="weapon_rif_m4a4"
-				if m.visible:
-					# Only the receiver and magazine are authored in inverted 1/10000 units.
-					# Adapt their attachment space on a private Skin, never write vertex buffers.
-					if not corrected:
-						corrected=m.skin.duplicate()
-						for j in corrected.get_bind_count():
-							if corrected.get_bind_bone(j) in [109,111]:
-								corrected.set_bind_pose(j,corrected.get_bind_pose(j)*Transform3D(Basis.from_scale(Vector3.ONE*-.0001),Vector3.ZERO))
-					m.skin=corrected
-					m.custom_aabb=AABB(Vector3(-3,-3,-3),Vector3.ONE*6.)
 	for player in root.find_children("*","AnimationPlayer",true,false):
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var scene=PackedScene.new()

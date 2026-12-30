@@ -1,20 +1,23 @@
 # Last Tram • Windows x64
 
-The standalone 7.0.0 distribution is LastTram-7.exe. It includes the three production GLBs. Version 6 uses a separate signed update feed and cannot accept a patch of their combined size. Keep the 6.x feed in place for existing installations. The website is unchanged.
+Use LastTram-AKM.exe for version 7.1.0. It contains the original BURNER AKM and hands together in a single GLB, plus the previous zombie GLB. The Windows build uses the same save slots and renderer as the previous base. Older installations keep their own update feeds. The web build is unchanged.
 
-## Playing
+## Controls
 
-- Use 1 for the M4A4 automatic profile and 2 for the secondary magazine and semi-automatic profile. Both use the same weapon. Existing control IDs and ammo slots remain compatible with saves.
-- Hold the right mouse button to aim, fire with the left button, reload with R and inspect with I. F8 shows renderer statistics.
-- The in-game updater checks at startup and every 20 minutes during play. A verified cumulative patch takes effect on the next launch. A manual check is available in Settings. No update process runs after exit.
-- 7.0.1 adjusts elbow placement and inspection, reload framing, muzzle flash and indoor reverb. It also adds renderer memory and primitive counters to F8 and limits semi-automatic fire to successive presses.
+Use 1 for the AKM automatic profile and 2 for the secondary magazine and semi-automatic profile. Hold right mouse to aim, left mouse to shoot, R to reload and I to inspect. Switching is locked during magazine transfer. F8 shows renderer statistics.
 
-## Source and build
+## Assets and playback
 
-Use Godot 4.8 with matching Windows export templates. This branch carries code and patch data. The art library remains in the private development project. Overlay desktop on that project. Place the original GLBs listed in desktop/production/Credits.txt at the matching paths with the supplied Keep descriptors. Check each SHA-256 before building. Run the Windows Desktop export preset with the PCK embedded. Do not distribute raw commercial art in this repository.
+The Windows branch carries scripts and patch data. Keep production art in the private project. Overlay desktop on that project and place the original GLBs listed in desktop/production/Credits.txt at the matching paths with the Keep descriptors. Verify each SHA-256 before building. Keep old weapon and hand GLBs outside the export directory.
 
-The runtime GLTFDocument path uses uncompressed images, original texture sizes, generated mip chains, separate skinned surfaces, preserved animation tracks and no generated LODs. For zombie textures the source contains five identical UV sets. The shader handles the separate specular alpha map. The untouched M4A4 GLB carries alternate sleeves and gloves. These four mesh instances are hidden and their animation skeleton drives the separate arm rig. Only the two gun nodes need a uniform negative unit conversion at the attachment. The receiver has no independent moving bolt or trigger node. The original zombie clip is retained for inspection and the 19-joint locomotion, hit and physics driver supplies live poses to the 66-bone rig.
+The runtime GLTFDocument path keeps original resolution, mipmaps, surfaces and tracks. For the zombie, the shader handles separate specular alpha and the five UV sets have identical coordinates. Its 19-joint motion and hit driver runs on the 66-bone rig.
 
-## Updating
+The AKM Scene timeline uses source samples at 60 Hz with continuous interpolation. Attachment events on the first reload are at samples 455, 490, 568 and 674. These transfer the spent magazine to the left palm, drop it under physics, take a second instance from a camera-relative pouch anchor, then seat it. The magazine and cartridge are rigid single-influence meshes. Their original buffers and skins are retained while transforms on the runtime instances come from the attachment nodes. The casing is a separate physics instance of the source mesh. The side camera used in QA reveals the normally offscreen sleeve ends and spare anchor. The asset has no player torso or pouch mesh.
 
-Keep the original base EXE matching base.sha256. Create signed cumulative updates with publish.py, the serial, the semantic version, --project, --base and --key. Keep the private key outside this tree. Commit the new content-addressed PCK and latest.json together on windows. Do not change the pinned key or family in a patch. The 7.x updater reads updates/desktop70.
+## Build and update
+
+Use Godot 4.8 and matching Windows export templates with the Windows Desktop preset and embedded PCK. Keep the 7.1.0 base matching base.sha256. For cumulative updates use publish.py with the serial, version, --project, --base and --key. Keep the signing key outside the repository. Publish the content-addressed PCK and latest.json together on windows under updates/desktop71. Startup and periodic checks stage signed packs for the next launch. A manual check is in Settings.
+
+7.1.1 adds a reload progress indicator driven by the existing ammo timer. The Windows base includes the complete AKM and reload even when offline.
+
+Run the gameplay tests with `godot --headless --path desktop --script res://tests/feedback.gd -- qa` in a complete asset checkout. Run res://tests/updates_test.gd with FEED pointing at the absolute signed feed directory and TEST_MODE set to stage then patched, using a fresh user data directory.
