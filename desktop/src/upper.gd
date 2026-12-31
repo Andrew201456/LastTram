@@ -52,7 +52,7 @@ func update(z,dt,d):
 	var striking=sin(PI*clampf(z.swing/.81,0.,1.))
 	blend=lerpf(blend,near*(1.-striking*.93),1.-exp(-dt*12.))
 	var sk=z.bones
-	var relax=(1.-striking)*(1.-blend)
+	var relax=(1.-striking)*(1.-blend)*.13
 	for j in [6,10]:
 		var drop=(.44+.065*sin(z.phase+j))*(.91+.2*z.quirk)*relax
 		var side=1. if j==6 else -1.
@@ -64,7 +64,7 @@ func update(z,dt,d):
 		sk.set_bone_pose_rotation(j+1,sk.get_bone_pose_rotation(j+1).slerp(bent,relax*.47))
 	if blend>.0005:
 		for k in ID.size():live.track_set_key_value(k,0,sk.get_bone_pose_rotation(ID[k]))
-		graph.set("parameters/Extend/blend_amount",blend*.93)
+		graph.set("parameters/Extend/blend_amount",blend*.58*(1.-striking))
 		graph.set("parameters/Tense/add_amount",blend*(.5+.48*sin(z.clock*5.7)))
 		graph.advance(dt)
 	var time=z.clock

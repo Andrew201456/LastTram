@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=723
+const PANEL_REVISION=724
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -140,7 +140,7 @@ func _draw():
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		box(1228,48,680,38,BLACK)
 		box(1400,87,508,37,BLACK)
-		type("FRAMES >33 MS   %d    /    FRAMES-723.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
+		type("FRAMES >33 MS   %d    /    FRAMES-724.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
 		type("%d PRIMITIVES    %d MiB RENDERER    %d × %d"%[prim,vram,get_viewport().size.x,get_viewport().size.y],1880,74,19,PAPER,MONO,1.)
 func page(g):
 	if g.mode in ["Terminal","Confirm"]:
@@ -220,6 +220,7 @@ func page(g):
 			var high=g.weather.strong and g.files.opts.Graphics>0
 			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
 			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SSIL   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
+			type("Zombies   /   pxltiger  +  OSCAR CREATIVO    CC BY 4.0",1013,920,17,GRAY)
 			type("Intensity controls the ankle ambush.",1013,798,22,GRAY)
 			type("Set it to 0 to disable the trap.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)

@@ -1,12 +1,17 @@
 extends RefCounted
 # Build the damaged variants once, before the first wave. Partition triangle
 # indices by the strongest joint. The imported meshes and Skin stay immutable.
-static var pieces=[]
+static var banks={}
+var pieces=[]
 const JOINT=[-1,4,7,11,14,17]
 const DRIVER=[-1,6,10,34,57,62]
 const RADII=[0.,.094,.069,.069,.089,.089]
-static func prepare(body):
-	if !pieces.is_empty():return
+func prepare(body,kind):
+	if kind==1:return # The source supplies individual forearms, hands, head and shins.
+	if banks.has(kind):
+		pieces=banks[kind]
+		return
+	banks[kind]=pieces
 	var src=body.mesh.surface_get_arrays(0)
 	var joints:PackedInt32Array=src[Mesh.ARRAY_BONES]
 	var weights:PackedFloat32Array=src[Mesh.ARRAY_WEIGHTS]
@@ -47,7 +52,7 @@ static func prepare(body):
 			indices[j]=remap[n]
 		var out=[]
 		out.resize(Mesh.ARRAY_MAX)
-		for channel in [0,1,2,4,5,10,11]:
+		for channel in [0,1,2,3,4,5,10,11]:
 			var data=src[channel]
 			if data==null:continue
 			var stride:int=data.size()/categories.size()
@@ -61,6 +66,7 @@ static func prepare(body):
 			out[channel]=part
 		out[Mesh.ARRAY_INDEX]=indices
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,out)
+		mesh.surface_set_material(0,body.mesh.surface_get_material(0))
 		pieces.append(mesh)
 var detached=0
 var panels=[]
@@ -69,8 +75,13 @@ func cut(z,id,toss=true):
 	if id<=0 or (detached & (1<<id)):return
 	var sk=z.actor.skeleton
 	var body=z.body
-	if !detached:
-		prepare(body)
+	if z.model_id==1:
+		if !detached:
+			var parts=z.actor.meshes
+			panels=[body,parts[4],parts[1],parts[11],parts[5],parts[7]]
+		if id in [2,3]:z.actor.meshes[2 if id==2 else 12].visible=false
+	elif !detached:
+		prepare(body,z.model_id)
 		body.mesh=pieces[0]
 		panels.append(body)
 		for j in range(1,6):
@@ -88,7 +99,8 @@ func cut(z,id,toss=true):
 	panels[id].visible=false
 	if id==1:
 		for m in sk.find_children("*","MeshInstance3D",true,false):
-			if m.name in ["Object_9","Object_11","Object_13","Object_15"]:m.visible=false
+			if z.model_id==0 and m.name in ["Object_9","Object_11","Object_13","Object_15"]:m.visible=false
+			if z.model_id==2 and m.name in ["Object_6","Object_7"]:m.visible=false
 	var joint=JOINT[id]
 	for j in range(joint,joint+(1 if id==1 else 2)):z.regions.areas[j].collision_layer=0
 	var socket=BoneAttachment3D.new()
@@ -118,6 +130,11 @@ func cut(z,id,toss=true):
 	copy.add_child(limb)
 	limb.skeleton=limb.get_path_to(copy)
 	limb.visible=true
+	if z.model_id==1 and id in [2,3]:
+		var hand=z.actor.meshes[2 if id==2 else 12].duplicate()
+		copy.add_child(hand)
+		hand.skeleton=hand.get_path_to(copy)
+		hand.visible=true
 	var mount=Node3D.new()
 	carrier.add_child(mount)
 	mount.global_position=start

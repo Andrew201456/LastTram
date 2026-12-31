@@ -82,7 +82,7 @@ func go():
 	first.struck(500,true)
 	g.crowd.erase(first)
 	g.park(first)
-	var second=g.spawn(Vector3(0,0,2.),true)
+	var second=g.spawn(Vector3(0,0,2.),true,first.serial)
 	verify(first==second and group==second.regions.areas[4] and group.collision_layer==8 and !second.corpse and !second.sections.detached and second.body.mesh==second.intact,"reuse after head loss")
 	g.effects.stain(Vector3.ZERO,Vector3.UP,false,.2)
 	var mark=g.effects.marks.back()

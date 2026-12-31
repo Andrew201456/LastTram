@@ -76,7 +76,8 @@ func tick(g,dt):
 		limb=6 if delta.x>0 else 10
 		ankle=point+g.hero.basis.x*(.10 if delta.x<0 else -.10)
 		var shoulder=z.bones.to_global(z.bones.get_bone_global_pose(limb).origin)
-		if shoulder.distance_to(ankle)>.58 or g.line(shoulder,ankle,1):return
+		var span=z.POS[limb].distance_to(z.POS[limb+1])+z.POS[limb+1].distance_to(z.POS[limb+2])+.055
+		if shoulder.distance_to(ankle)>span or g.line(shoulder,ankle,1):return
 		phase=HOLD
 		age=0.
 		remaining=.95+g.files.opts.Intensity*.016
@@ -98,7 +99,7 @@ func pose(k):
 	# The original 19-joint driver is prone with both shoulders against the road.
 	var rig=z.bones
 	rig.reset_bone_poses()
-	rig.set_bone_pose_position(0,Vector3(0,.15+.04*k,0))
+	rig.set_bone_pose_position(0,Vector3(0,.19+.04*k,.128))
 	z.turn(0,1.572,.0,.028)
 	z.turn(1,-.027*k)
 	z.turn(2,-.18*k)

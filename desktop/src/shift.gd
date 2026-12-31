@@ -130,7 +130,7 @@ func initialize():
 	add_child(weather)
 	weather.setup(eye)
 	street.pools.prepare(street,eye)
-	Hostile.prepare()
+	Hostile.prepare(self)
 	eye.add_child(arms)
 	arms.mount(self)
 	if DisplayServer.get_name()!="headless":
@@ -327,16 +327,23 @@ func can_plan():
 	return true
 func borrow(p,n,rush):
 	var z
-	if spare.is_empty():
+	var kind=n%3
+	var index=-1
+	for i in range(spare.size()-1,-1,-1):
+		if spare[i].model_id==kind:
+			index=i
+			break
+	if index<0:
 		for old in crowd:
-			if old.hp<=0 and old.corpse.sleeping:
+			if old.model_id==kind and old.hp<=0 and old.corpse.sleeping:
 				crowd.erase(old)
 				park(old)
+				index=spare.size()-1
 				break
-	if spare.is_empty():
+	if index<0:
 		z=Hostile.new()
 		add_child(z)
-	else:z=spare.pop_back()
+	else:z=spare.pop_at(index)
 	z.spawn(self,p,n,rush)
 	return z
 func park(z):
@@ -346,7 +353,10 @@ func park(z):
 			sound.stop()
 			attached.erase(sound)
 	z.park()
-	if spare.size()<36:spare.append(z)
+	var count=0
+	for other in spare:
+		if other.model_id==z.model_id:count+=1
+	if count<12:spare.append(z)
 	else:z.queue_free()
 func warm():
 	# Keep the loader in front of actual first draws including the two weapon rigs.
@@ -361,6 +371,8 @@ func warm():
 		eye.position=Vector3.UP*1.61
 		arms.visible=true
 		var z=borrow(Vector3(0,0,10.),2,true)
+		var other_a=borrow(Vector3(-1.,0.,10.),1,true)
+		var other_b=borrow(Vector3(1.,0.,10.),0,true)
 		var original=arms.slot
 		arms.update(.016,Vector2.ZERO,false)
 		for slot in [0,2]:
@@ -375,6 +387,8 @@ func warm():
 		arms.reset()
 		arms.select_rig()
 		park(z)
+		park(other_a)
+		park(other_b)
 		effects.reset()
 		arms.visible=false
 		await get_tree().process_frame

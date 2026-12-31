@@ -8,7 +8,13 @@ static func instance(id):
 	doc.texture_map_mode=0
 	state.handle_binary_image=3 # embed as uncompressed
 	var path="res://production/"+id+".glb"
-	var result=doc.append_from_buffer(FileAccess.get_file_as_bytes(path),"res://production/",state,64)
+	var bytes:PackedByteArray
+	if FileAccess.file_exists(path):
+		bytes=FileAccess.get_file_as_bytes(path)
+	else:
+		# Compressed solely for transport. The original GLB is restored before import.
+		bytes=FileAccess.get_file_as_bytes(path+".gz").decompress_dynamic(8388608,FileAccess.COMPRESSION_GZIP)
+	var result=doc.append_from_buffer(bytes,"res://production/",state,64)
 	if result!=OK:
 		push_error("GLB load failed %s, error %s"%[path,result])
 		return null
@@ -30,6 +36,32 @@ static func instance(id):
 			m.material_override=pbr
 			m.layers=5
 			m.custom_aabb=AABB(Vector3(-3,-6,-3),Vector3(6,9,6))
+	elif id in ["pxl","oscar"]:
+		# Use the actual diffuse/specular-glossiness PNGs rather than the
+		# importer's converted metallic approximation for the second model.
+		var pbr=ShaderMaterial.new()
+		pbr.shader=preload("res://fx/infected75.gdshader")
+		pbr.set_shader_parameter("spec_gloss",id=="oscar")
+		var maps=["diffuse_map","spec_map","normal_map"] if id=="oscar" else ["diffuse_map","orm_map","emission_map","normal_map"]
+		var bin_start=28+bytes.decode_u32(12)
+		for j in maps.size():
+			var texture=state.images[j]
+			if id=="oscar":
+				var desc=state.json
+				var view=desc.bufferViews[int(desc.images[j].bufferView)]
+				var begin=bin_start+int(view.get("byteOffset",0))
+				var img=Image.new()
+				if img.load_png_from_buffer(bytes.slice(begin,begin+int(view.byteLength)))!=OK:
+					push_error("Missing embedded map "+maps[j])
+					return null
+				if img.get_format()==Image.FORMAT_LA8:img.convert(Image.FORMAT_RGBA8)
+				img.generate_mipmaps()
+				texture=ImageTexture.create_from_image(img)
+			pbr.set_shader_parameter(maps[j],texture)
+		for m in root.find_children("*","MeshInstance3D",true,false):
+			m.layers=5
+			m.material_override=pbr
+			m.custom_aabb=AABB(Vector3(-175,-125,-182),Vector3(350,365,364))
 	else:
 		for m in root.find_children("*","MeshInstance3D",true,false):
 			m.layers=2

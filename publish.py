@@ -1,5 +1,5 @@
 """Generate one signed cumulative desktop update. Run from a development checkout."""
-import argparse, base64, hashlib, json, os, subprocess, tempfile
+import gzip, argparse, base64, hashlib, json, os, subprocess, tempfile
 from pathlib import Path
 p=argparse.ArgumentParser()
 p.add_argument('serial', type=int)
@@ -21,6 +21,11 @@ if target.is_file():
 assert (out/'base.sha256').read_text().split()[0]==hashlib.sha256(a.base.read_bytes()).hexdigest()
 with tempfile.TemporaryDirectory() as work:
     package=Path(work)/'build.pck'
+    assets=a.project.resolve()/'production'
+    for name in ('pxl.glb','oscar.glb'):
+        raw=(assets/name).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() in (assets/'Credits.txt').read_text()
+        (assets/(name+'.gz')).write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
     subprocess.run(['godot','--headless','--path',a.project.resolve(),'--export-patch','Windows Desktop',str(package),'--patches',str(a.base.resolve())],check=True)
     data=package.read_bytes()
 assert data.startswith(b'GDPC') and 32<len(data)<100*1024*1024

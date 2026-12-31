@@ -15,3 +15,16 @@ https://sketchfab.com/3d-models/shotgun-animated-71714189db144989b829e9905e43c04
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
 shotgun_animated.glb 6c9b87e3bb5fd941fb1b707c7d4faf434c342a53b726a84f83f79271fcc0b07b
 Original model and allanims embedded verbatim. Last Tram adds runtime clip ranges, additive motion and shell physics.
+
+Zombie — pxltiger (https://sketchfab.com/pxltiger)
+https://sketchfab.com/3d-models/zombie-73ef58af341e46afba1da53366ed79cf
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+pxl.glb ee748e2f4e10c62dbfb83ea964d8f8f9b0c091a9fcc7b9a61dc01721a0ee8c81
+
+Zombie Walk Test — OSCAR CREATIVO (https://sketchfab.com/oscar_creativo)
+https://sketchfab.com/3d-models/zombie-walk-test-165fd9342c364216bfdd8c2f1102223c
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+oscar.glb 6bde78581ff38543bfbc363b9ba392efae67bff21503469623655d90aadc8adf
+
+Both original GLBs included without changes. Last Tram adds runtime retargeting
+across the cast, pacing, additive reactions, damage states and in-game lighting.

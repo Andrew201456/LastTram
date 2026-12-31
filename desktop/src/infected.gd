@@ -3,7 +3,7 @@ const Form=preload("res://src/foundry.gd")
 # Local neutral positions for a 19-joint, +Z facing biped. Hands include fingers.
 const NAMES=["Pelvis","Lumbar","Thorax","Neck","Skull","Clavicle.L","Humerus.L","Forearm.L","Hand.L","Clavicle.R","Humerus.R","Forearm.R","Hand.R","Thigh.L","Shin.L","Foot.L","Thigh.R","Shin.R","Foot.R"]
 const PARENTS=[-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,0,16,17]
-const POS=[
+var POS=[
 	Vector3(0,.944,0),Vector3(0,1.08,0),Vector3(0,1.285,0),Vector3(0,1.542,0),Vector3(0,1.629,.032),
 	Vector3(.066,1.47,0),Vector3(.229,1.461,0),Vector3(.247,1.148,0),Vector3(.253,.865,.015),
 	Vector3(-.066,1.47,0),Vector3(-.229,1.461,0),Vector3(-.247,1.148,0),Vector3(-.253,.865,.015),
@@ -12,7 +12,10 @@ const POS=[
 const VOICE=[.99,.91,.86,.73,1.18,.92,1.06,.78]
 var footing:MeshInstance3D
 var actor=preload("res://src/puppet.gd").new()
-static func prepare():
+const Cast=preload("res://src/cast.gd")
+var model_id=-1
+static func prepare(host):
+	Cast.prepare(host)
 	preload("res://src/performance.gd").load_bank()
 var upper=preload("res://src/upper.gd").new()
 var regions=preload("res://src/regions.gd").new()
@@ -161,7 +164,7 @@ func park():
 	if sections.detached:
 		body.mesh=intact
 		for item in sections.panels:
-			if item!=body:item.queue_free()
+			if item!=body and model_id!=1:item.queue_free()
 		for item in sections.caps:item.queue_free()
 		sections=preload("res://src/sections.gd").new()
 	for mesh in actor.skeleton.find_children("*","MeshInstance3D",true,false):
@@ -169,7 +172,8 @@ func park():
 		mesh.transparency=0.
 		mesh.visible=true
 	body.cast_shadow=initial_cast
-	for i in wounds.size():body.set_instance_shader_parameter("trauma"+str(i),Vector4.ZERO)
+	for i in wounds.size():
+		for mesh in (actor.meshes if model_id else [body]):mesh.set_instance_shader_parameter("trauma"+str(i),Vector4.ZERO)
 	wounds.clear()
 func spawn(world,p,n,rush):
 	if body:
@@ -241,6 +245,12 @@ func spawn(world,p,n,rush):
 	collision_layer=2
 	collision_mask=7
 	if !body:
+		model_id=n%3
+		if model_id:
+			POS=Cast.rigs[model_id][1]
+			actor=Cast.new()
+			actor.kind=model_id
+			actor.details=capture
 		var hitbox=CollisionShape3D.new()
 		hitbox.shape=CapsuleShape3D.new()
 		hitbox.shape.height=1.846
@@ -257,7 +267,16 @@ func spawn(world,p,n,rush):
 			bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
 		bones.reset_bone_poses()
 		body=actor.attach(bones)
-		sections.prepare(body)
+		if model_id==0:
+			# The original skin has a shorter spine than the nominal capsules.
+			# Calibrate the driver to its bind lengths before attaching hitboxes.
+			for i in actor.MAP:
+				if i==3:continue
+				POS[actor.MAP[i]]=actor.poses[i].origin*actor.UNIT
+			for i in range(1,19):
+				bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,POS[i]-POS[PARENTS[i]]))
+			bones.reset_bone_poses()
+		sections.prepare(body,model_id)
 		footing=MeshInstance3D.new()
 		footing.mesh=PlaneMesh.new()
 		footing.mesh.size=Vector2(1.05,.87)
@@ -310,7 +329,8 @@ func update_wounds():
 	for i in wounds.size():
 		var w=wounds[i]
 		var pos=bones.get_bone_global_pose(w[0])*w[1]
-		body.set_instance_shader_parameter("trauma"+str(i),Vector4(pos.x,pos.y,pos.z,.093))
+		for mesh in (actor.meshes if model_id else [body]):
+			mesh.set_instance_shader_parameter("trauma"+str(i),Vector4(pos.x,pos.y,pos.z,.093))
 func investigate(p):
 	if hp<=0 or status=="Hunt":return
 	status="Listen"
@@ -381,7 +401,7 @@ func step_game(dt):
 		death+=dt
 		if corpse:
 			corpse.step(dt,self)
-			capture.fall(bones,death)
+			capture.fall(self,death)
 			if death<2.8:
 				update_wounds()
 			if corpse.sleeping:body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -444,7 +464,7 @@ func step_game(dt):
 	var direction=Vector3.ZERO
 	if swing>0:
 		swing-=dt
-		if swing<.37 and !landed:
+		if swing<.302 and !landed:
 			landed=true
 			if dist<reach+.17 and !game.line(position+Vector3.UP*1.27,game.eye.global_position,1):
 				game.damage(strength,self)
