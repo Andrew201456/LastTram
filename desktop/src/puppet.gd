@@ -10,6 +10,8 @@ var rest=[]
 var frame=[]
 var skin_root
 var poses=[]
+var local=[]
+var parents=[]
 func attach(rig):
 	driver=rig
 	skin_root=Library.instance("zombie")
@@ -25,10 +27,13 @@ func attach(rig):
 		frame[i]=Basis.IDENTITY
 		if i in [9,10,33,34,56,57,61,62]:
 			frame[i]=Basis(Quaternion(rest[i].origin.direction_to(rest[i+1].origin),Vector3.DOWN))
-		if i in [11,35]:frame[i]=frame[i-1]
+		if i in [11,35]:frame[i]=frame[i-1]*rest[i-1].basis.inverse()
 		if i in [58,63]:frame[i]=Basis(Vector3.RIGHT,-.21)
 		var parent=skeleton.get_bone_parent(i)
-		if parent>=0:skeleton.set_bone_pose(i,rest[parent].affine_inverse()*rest[i])
+		parents.append(parent)
+		local.append(rest[parent].affine_inverse()*rest[i] if parent>=0 else Transform3D.IDENTITY)
+		frame[i]=frame[i]*rest[i].basis
+		if parent>=0:skeleton.set_bone_pose(i,local[i])
 	skeleton.set_bone_pose(0,Transform3D.IDENTITY)
 	poses[0]=Transform3D.IDENTITY
 	sync()
@@ -36,9 +41,9 @@ func attach(rig):
 func sync():
 	for i in MAP:
 		var target=driver.get_bone_global_pose(MAP[i])
-		var parent=skeleton.get_bone_parent(i)
+		var parent=parents[i]
 		var previous=poses[parent]
-		var point=target.origin/UNIT if i==1 else previous*(rest[parent].affine_inverse()*rest[i].origin)
-		var xf=Transform3D(target.basis*frame[i]*rest[i].basis,point)
+		var point=target.origin/UNIT if i==1 else previous*local[i].origin
+		var xf=Transform3D(target.basis*frame[i],point)
 		poses[i]=xf
 		skeleton.set_bone_pose(i,previous.affine_inverse()*xf)

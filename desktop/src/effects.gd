@@ -56,7 +56,31 @@ var free_marks=[]
 var free_puffs=[]
 var free_fans=[]
 var free_chips=[]
+var streak_pool=[]
+var sparks_live=[]
+func sparks(p,n):
+	stain(p,n,false,.107)
+	for i in 8:
+		if streak_pool.is_empty():break
+		var m=streak_pool.pop_back()
+		var v=(n+Vector3(randf_range(-.94,.94),randf_range(-.31,1.2),randf_range(-.92,.92)))*randf_range(1.8,4.3)
+		m.position=p+n*.035
+		m.visible=true
+		m.scale=Vector3.ONE
+		sparks_live.append([m,randf_range(.12,.29),v])
 func prepare():
+	var fleck=BoxMesh.new()
+	fleck.size=Vector3(.007,.007,.078)
+	var mat=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color=Color(4.4,1.75,.34)
+	fleck.material=mat
+	for i in 32:
+		var m=MeshInstance3D.new()
+		m.mesh=fleck
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		release(m,streak_pool)
 	for i in 80:free_marks.append(make_mark())
 	for i in 39:free_puffs.append(make_puff())
 	for i in 10:
@@ -144,6 +168,8 @@ func release_item(item):
 	release(item,free_chips)
 func reset():
 	jets.reset()
+	for item in sparks_live:release(item[0],streak_pool)
+	sparks_live.clear()
 	corpses.clear()
 	for ray in trails:ray[0].visible=false
 	for fan in fans:release(fan,free_fans)
@@ -219,6 +245,17 @@ func explode(p,game):
 		var v=Vector3(randf_range(-4.,4.),randf_range(3.,10.),randf_range(-4.,4.))
 		game.particles.append([chip,randf_range(.43,1.43),v])
 func tick(dt):
+	for i in range(sparks_live.size()-1,-1,-1):
+		var s=sparks_live[i]
+		s[1]-=dt
+		s[2].y-=dt*12.
+		s[0].position+=s[2]*dt
+		if s[1]<=0. or s[0].position.y<.01:
+			release(s[0],streak_pool)
+			sparks_live.remove_at(i)
+		else:
+			if absf(s[2].normalized().y)<.999:s[0].look_at(s[0].position+s[2])
+			s[0].scale.z=clampf(s[1]*s[2].length(),.09,1.54)
 	for ray in trails:
 		if !ray[0].visible:continue
 		ray[1]-=dt
@@ -344,7 +381,8 @@ func freeze_items(on):
 func wound(game,p,dir,head,lethal,victim):
 	if gore==0:return
 	jets.emit(self,"spray",p,dir)
-	if gore==2 or head:jets.emit(self,"mist",p,dir)
+	if gore==2 or head or lethal:jets.emit(self,"mist",p,dir)
+	if lethal or head:cloud(p-dir*.04,.26,.14,-dir*.62+Vector3.UP*.19,false,true)
 	var jet=free_fans.pop_back() if free_fans else fans.pop_front()
 	jet.visible=true
 	jet.launch(p,dir,head)

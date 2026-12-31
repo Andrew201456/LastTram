@@ -52,7 +52,7 @@ func update(z,dt,d):
 	var striking=sin(PI*clampf(z.swing/.81,0.,1.))
 	blend=lerpf(blend,near*(1.-striking*.93),1.-exp(-dt*12.))
 	var sk=z.bones
-	var relax=(1.-striking)*(1.-blend)*.13
+	var relax=(1.-striking)*(1.-blend)*lerpf(.54,.18,z.gait)
 	for j in [6,10]:
 		var drop=(.44+.065*sin(z.phase+j))*(.91+.2*z.quirk)*relax
 		var side=1. if j==6 else -1.
@@ -67,6 +67,21 @@ func update(z,dt,d):
 		graph.set("parameters/Extend/blend_amount",blend*.58*(1.-striking))
 		graph.set("parameters/Tense/add_amount",blend*(.5+.48*sin(z.clock*5.7)))
 		graph.advance(dt)
+	# Reject bilateral arm spread after retargeting in character space.
+	# Redirect elbows down and forward, preserving the captured wrist tracks.
+	var left=sk.get_bone_global_pose(6).origin.direction_to(sk.get_bone_global_pose(8).origin)
+	var right=sk.get_bone_global_pose(10).origin.direction_to(sk.get_bone_global_pose(12).origin)
+	var spread=smoothstep(.35,.76,minf(left.x,-right.x))
+	if spread>0.:
+		for j in [6,10]:
+			var arm=sk.get_bone_global_pose(j)
+			var dir=arm.origin.direction_to(sk.get_bone_global_pose(j+1).origin)
+			var aim=Vector3(.17,-.79,.58) if j==6 else Vector3(-.2,-.92,.34)
+			var fix=Quaternion.IDENTITY.slerp(Quaternion(dir,aim.normalized()),spread)
+			var local=sk.get_bone_global_pose(j-1).basis.inverse()*Basis(fix)*arm.basis
+			sk.set_bone_pose_rotation(j,local.get_rotation_quaternion())
+			var elbow=Quaternion(Vector3.RIGHT,-.49 if j==6 else -.36)
+			sk.set_bone_pose_rotation(j+1,sk.get_bone_pose_rotation(j+1).slerp(elbow,spread))
 	var time=z.clock
 	var phase=z.phase
 	var lean=z.dying_side*(.035+.039*z.quirk)

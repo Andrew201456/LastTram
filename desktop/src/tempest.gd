@@ -47,7 +47,8 @@ func wind(cam,velocity,shelter,dive):
 	streaks.direction=flow.normalized()
 	streaks.initial_velocity_min=.88*flow.length()
 	streaks.initial_velocity_max=1.1*flow.length()
-	streaks.mesh.size.y=.109+.245*rush
+	var length_y=snappedf(.109+.245*rush,.005)
+	if !is_equal_approx(streaks.mesh.size.y,length_y):streaks.mesh.size.y=length_y
 func focus(title):
 	lens.dof_blur_far_enabled=high and title
 
@@ -188,7 +189,7 @@ func quality(n):
 		world.ssr_enabled=n>=1
 		world.ssao_enabled=n>=2
 		high=n>=2
-		world.ssil_enabled=n>=3
+		world.ssil_enabled=n==4
 		world.ssil_radius=2.65
 		world.ssil_intensity=1.35
 		world.sdfgi_cascades=4
@@ -210,7 +211,7 @@ func quality(n):
 	var desired=[16,115,187,226,274][n]
 	if streaks.amount!=desired:streaks.amount=desired
 	streaks.emitting=n>=1
-	moon.directional_shadow_max_distance=[16,24,33,46,60][n]
+	moon.directional_shadow_max_distance=[16,23,30,40,54][n]
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
 	drops.amount_ratio=[.212,.415,.634,.781,1.][n]

@@ -8,6 +8,7 @@ var wet=ShaderMaterial.new()
 var wait=0.
 var level=0
 var initialized=false
+var elapsed=.3
 var previous=Transform3D.IDENTITY
 var zoom=0.
 var environment=Environment.new()
@@ -47,12 +48,16 @@ func quality(n):
 	wet.set_shader_parameter("detailed",n>=1)
 	wet.set_shader_parameter("reflecting",false)
 	wait=0.
+	elapsed=.3
 	if buffer:buffer.render_target_update_mode=SubViewport.UPDATE_DISABLED
 func refresh(dt,eye):
 	if !buffer or level==0:return
 	var x=eye.global_transform
 	wait-=dt
+	elapsed+=dt
 	if wait>0.:return
+	if elapsed<.22 and absf(zoom-eye.fov)<.07 and x.origin.distance_squared_to(previous.origin)<.0004 and x.basis.z.dot(previous.basis.z)>.999997 and x.basis.y.dot(previous.basis.y)>.999997:return
+	elapsed=0.
 	previous=x
 	zoom=eye.fov
 	wait=[0.,.115,.067,.042,.025][level]

@@ -5,21 +5,29 @@ extends Node
 @export var pitch_ratio=1.038
 @export var variation_db=.85
 @export var crack_db=-5.
-@export var thump_db=-6.
-@export var click_db=-10.
+@export var thump_db=-5.4
+@export var click_db=-8.5
 @export var tail_db=-14.
+@export var interior_wet=.23
+@export var outdoor_wet=.068
+var reflections=AudioEffectReverb.new()
 var voices={}
 var bus=-1
-func setup(sfx):
+func setup(_sfx):
 	bus=AudioServer.get_bus_index("Weapons")
 	if bus<0:
 		AudioServer.add_bus()
 		bus=AudioServer.bus_count-1
 		AudioServer.set_bus_name(bus,"Weapons")
+		reflections.dry=1.
+		reflections.damping=.63
+		AudioServer.add_bus_effect(bus,reflections)
 		var limit=AudioEffectHardLimiter.new()
 		limit.ceiling_db=ceiling
 		limit.release=.065
 		AudioServer.add_bus_effect(bus,limit)
+	else:
+		reflections=AudioServer.get_bus_effect(bus,0)
 	AudioServer.set_bus_volume_db(bus,bus_db)
 	for id in ["crack","thump","bolt","street"]:
 		var p=AudioStreamPlayer.new()
@@ -34,6 +42,9 @@ func setup(sfx):
 		add_child(p)
 		voices[id]=p
 func fire(heavy,inside):
+	reflections.predelay_msec=19. if inside else 68.
+	reflections.room_size=.43 if inside else .78
+	reflections.wet=interior_wet if inside else outdoor_wet
 	for id in voices:
 		var p=voices[id]
 		p.pitch_scale=(.82 if heavy else 1.) if id!="bolt" else 1.

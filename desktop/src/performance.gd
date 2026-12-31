@@ -57,9 +57,15 @@ func apply(e,dt,speed):
 	e.phase=fposmod(e.phase+TAU*speed*dt/stride,TAU)
 	e.gait=lerpf(e.gait,smoothstep(.035,.48,speed),1.-exp(-dt*14.))
 	var t=e.phase/TAU
-	layer("Idle",fposmod(e.clock/2.666667+.17*e.serial,1.),1.)
-	layer(walk_name,fposmod(t+(.10 if long_step else 0.),1.),e.gait)
-	layer(run_name,t*.5,run*e.gait)
+	# Drop fully covered layers only. PXL finger tracks need a base
+	# under the Oscar clip, which only carries toe detail.
+	var walk_weight=1. if e.gait>.9999 else e.gait
+	var sprint=1. if run*walk_weight>.9999 else run*walk_weight
+	if sprint<1.:
+		if walk_weight<1. or (kind==1 and long_step):
+			layer("Idle",fposmod(e.clock/2.666667+.17*e.serial,1.),1.)
+		layer(walk_name,fposmod(t+(.10 if long_step else 0.),1.),walk_weight)
+	if sprint>0.:layer(run_name,t*.5,sprint)
 	if e.swing>0.:
 		var u=1.-e.swing/.81
 		layer("Attack",u,smoothstep(.0,.13,u)*(1.-smoothstep(.85,1.,u)))

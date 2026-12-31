@@ -137,7 +137,7 @@ func quality(n,forward):
 	for plume in pillars:plume.visible=forward and n>=2
 	for i in fires.size():
 		var lamp=fires[i]
-		lamp.shadow_enabled=forward and n>=2 and i%2==1 and i<[0,0,4,6,8][n]
+		lamp.shadow_enabled=forward and n>=2 and i%2==1 and i<[0,0,2,4,6][n]
 		lamp.shadow_blur=1.6
 		lamp.distance_fade_shadow=10.
 func area(p,s,filled):

@@ -237,7 +237,6 @@ func options(first=false):
 	if "Intensity" in diff:trap.enabled(self)
 	if "Gore" in diff:effects.gore=config.Gore
 	if "Lamp power" in diff:beam.light_energy=config["Lamp power"]*.92
-	if applied.is_empty():Engine.max_fps=120
 	t=perf.step("controls",t)
 	if graphics:
 		weather.quality(config.Graphics)
@@ -296,6 +295,7 @@ func state(s):
 		arms.undo_render()
 	camera_ready=false
 	mode=s
+	Engine.max_fps=0 if s=="Street" else 90
 	effects.freeze_items(s!="Street")
 	if trap.z and trap.z.physics:trap.z.physics.pause(s!="Street",trap.z)
 	for z in crowd:
@@ -417,14 +417,33 @@ func menu():
 	arms.visible=false
 	street.car.position.z=-64.
 	street.used([],true)
-	for i in 13:
-		var p=Vector3(.45+(i%5)*1.62,0,9.5-int(i/5)*3.1)
-		if i==1:p=Vector3(1.16,0,12.41)
-		if i==2:p=Vector3(3.64,0,8.35)
-		var z=borrow(p,3 if i==1 else i,true)
+	eye.rotation=Vector3(-.085,0.,0.)
+	for i in 12:
+		var z=borrow(Vector3(0,0,2),i,true)
 		z.collision_layer=0
 		z.regions.disable()
+		z.gait=1.
+		z.phase=fposmod(1.7+i*2.35,TAU)
 		stage.append(z)
+		procession(z,i,.0)
+# Split around the camera, then recycle behind the back rank out of view.
+func procession(z,i,dt):
+	var lane=i%3
+	var speed=[.59,.66,.63][lane]
+	var gap=[2.82,4.32,7.44][lane]+int(i/3)*4.37
+	var d=fposmod(gap+.42-z.clock*speed+i*.719*speed,17.48)-.42
+	var side=[1.,-1.,1.][lane]
+	var base=[.96,.08,2.54][lane]
+	var x=base+(1.-smoothstep(.0,2.65,d))*[.49,1.24,.22][lane]
+	var prev=z.position
+	z.position=Vector3(side*x,0,14.4-d)
+	var step=z.position-prev
+	var recycled=dt==.0 or step.length_squared()>4.
+	if recycled:z.capture.locks=[null,null]
+	z.rotation.y=lerp_angle(z.rotation.y,clampf(-side*.26*base/maxf(.75,d),-.31,.31),1.-exp(-dt*7.)) if !recycled else -.09*side
+	z.pose(dt,speed if recycled else step.length()/dt)
+	z.actor.sync()
+	if recycled:z.reset_motion()
 func spawn(p,rush,n=-1):
 	perf.event("spawn")
 	if n<0:
@@ -547,7 +566,7 @@ func damage(amount,source=null):
 	if !life:
 		state("Lost")
 		play("voice0",-6,.73)
-func impact(r,harm):
+func impact(r,harm,heard={}):
 	perf.event("impact")
 	var target=r.collider.get_meta("target",null) if r.collider is Area3D else null
 	var infected=target!=null
@@ -560,37 +579,34 @@ func impact(r,harm):
 		if target==trap.z and critical:harm=maxf(harm,target.hp)
 		target.struck(harm,critical)
 		if target==trap.z:trap.after_hit()
-		fatal=target.hp<=0
+		var killed=target.hp<=0
+		effects.wound(self,r.position,dir,critical,killed,target)
+		if critical and !heard.has("head"):
+			heard["head"]=true
+			play("crown",arms.tune.hit_volume,randf_range(.96,1.04))
+		if killed and !heard.has("kill"):
+			heard["kill"]=true
+			play("finishhit",arms.tune.hit_volume-1.,randf_range(.96,1.04))
+		if !heard.has("flesh"):
+			heard["flesh"]=true
+			if !critical and !killed:play("bodymark",arms.tune.hit_volume,randf_range(.96,1.04))
+			if effects.gore>0:noise("fluid",r.position,-10. if critical else -13.,randf_range(.88,1.12))
+		critical=heard.has("head")
+		fatal=heard.has("kill")
 		indicator=arms.tune.kill_seconds if fatal else (arms.tune.critical_seconds if critical else arms.tune.hit_seconds)
-		play("crown" if critical else ("finishhit" if fatal else "bodymark"),arms.tune.hit_volume,randf_range(.96,1.04))
-		if fatal and critical:play("finishhit",-10.,randf_range(.96,1.04))
-		if effects.gore>0:noise("fluid",r.position,-6. if critical else -10.,randf_range(.88,1.12))
-		effects.wound(self,r.position,dir,critical,fatal,target)
 		return
-	effects.hit(r.position,r.normal,false)
-	if !infected:
-		var metal=false
-		for wreck in street.wrecks:
-			if wreck.distance_squared_to(r.position)<7.5:metal=true
-		var track=absf(absf(r.position.x)-1.71)
-		metal=metal or (r.position.y<.1 and absf(track-.76)<.12)
-		noise("clang" if metal else "impact",r.position,-11 if metal else -7,randf_range(.73,1.3))
-		if !metal:effects.cloud(r.position,.34,.23,Vector3.UP*.42,false,false)
-		if !metal:return
-	var mat=StandardMaterial3D.new()
-	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color=Color(3.4,1.6,.3)
-	for j in 6:
-		var m=MeshInstance3D.new()
-		m.mesh=BoxMesh.new()
-		m.mesh.size=Vector3(.018,.021,.063)*.76
-		m.material_override=mat
-		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
-		m.position=r.position+r.normal*.072
-		var v=(r.normal+Vector3(randf_range(-.79,.79),randf_range(-.2,.9),randf_range(-.74,.74)))*randf_range(1.1,3.8)
-		m.look_at(m.position+v)
-		particles.append([m,.23,v])
+	var track=absf(absf(r.position.x)-1.71)
+	var metal=r.position.y<.1 and absf(track-.76)<.12
+	for wreck in street.wrecks:
+		if wreck.distance_squared_to(r.position)<7.5:
+			metal=true
+			break
+	if !heard.has(metal):
+		heard[metal]=true
+		noise("clang" if metal else "impact",r.position,-12 if metal else -10,randf_range(.88,1.16))
+		if metal:effects.sparks(r.position,r.normal)
+		else:effects.hit(r.position,r.normal,false)
+	else:effects.stain(r.position,r.normal,false,.084)
 func blast():
 	var nearest=street.wrecks[0]
 	for pos in street.wrecks:
@@ -808,14 +824,14 @@ func controller(dt):
 		attract(1.6 if low else (11. if run else 4.1))
 	var motion=Vector2(sin(walk),sin(walk*2))*.004*pace*files.opts["Camera sway"]
 	eye.position=Vector3(motion.x*.54,hull.shape.height-.18+.57*motion.y+.0031*sin(age*2.2),0)
-	eye.rotation=arms.camera_kick(dt)+Vector3(pitch,0,files.opts["Camera sway"]*(motion.x*.41+pain*.042))
+	eye.rotation=arms.camera_kick(dt)+Vector3(pitch,0,files.opts["Camera sway"]*(motion.x*(.52-.26*arms.weight)+pain*.042))
 	var sway=files.opts["Camera sway"]
 	sprint_blend=move_toward(sprint_blend,1. if run or slide>0 else 0.,dt*4.)
 	bank=lerpf(bank,-stick.x*(.043 if run else .023)-.061*sin(PI*slide/.58),1.-exp(-dt*9.))
 	quake=move_toward(quake,0.,dt*1.68)
 	eye.rotation.z+=sway*.104*sin(PI*dive/.48)
 	eye.rotation.z+=sway*(bank+quake*.023*sin(minutes*59.))*(1.-arms.weight*.87)
-	eye.rotation.x+=sway*(.026*quake*sin(minutes*82.)-.43*arms.land+.007*motion.y)*(.99-.84*arms.weight)
+	eye.rotation.x+=sway*(.026*quake*sin(minutes*82.)-.43*arms.land+.12*motion.y)*(.99-.84*arms.weight)
 	eye.position.y-=.088*sin(PI*slide/.58)
 	arms.update(dt,motion,run)
 	roof_check-=dt
@@ -912,16 +928,19 @@ func _process(dt):
 		var alpha=Engine.get_physics_interpolation_fraction()
 		eye.global_transform=old_eye.interpolate_with(new_eye,alpha)
 		arms.render(alpha)
-		for z in crowd:z.present(alpha)
+		var frustum=eye.global_transform.affine_inverse()
+		var slope=tan(deg_to_rad(eye.fov)*.5)*get_viewport().get_visible_rect().size.aspect()
+		for z in crowd:
+			if z.in_view(frustum,slope):z.present(alpha)
 		if trap.z and trap.phase!=trap.DORMANT:trap.z.present(alpha)
 	if weather.update(dt,eye,!files.opts.Lightning):play("thunder",-7,randf_range(.86,1.06))
-	if !stage.is_empty():
+	if !stage.is_empty() and mode in ["Terminal","Confirm"]:
 		street.tick(dt,[])
-		eye.rotation=Vector3(.03,-.014*sin(age*.47),0.)
-		for z in stage:
-			z.clock+=dt*.63
-			z.pose(dt,0.)
-			z.actor.sync()
+		eye.rotation=Vector3(-.085+.005*sin(age*.71),-.012*sin(age*.47),0.)
+		for i in stage.size():
+			var z=stage[i]
+			z.clock+=dt
+			procession(z,i,dt)
 	if mode=="Lost":
 		eye.position.y=move_toward(eye.position.y,.34,dt*1.9)
 		eye.rotation.z=move_toward(eye.rotation.z,1.3,dt*1.8)

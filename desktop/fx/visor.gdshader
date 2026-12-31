@@ -22,7 +22,7 @@ void fragment(){
  vec2 uv=UV-.5;
  float edge=length(uv*vec2(1.05,1.));
  float vignette=smoothstep(.22,.85,edge)*.115;
- vec2 q=SCREEN_UV;
+ vec2 q=SCREEN_UV-uv*dot(uv,uv)*.032;
  float spec=0.;
  float rain_amount=wet*smoothstep(.29,.64,edge);
  if(rain_amount>.01){
@@ -31,10 +31,10 @@ void fragment(){
   spec=rain_amount*(bead.z*.063+bead.y*1.48);
  }
  vec3 scene=texture(lens,q).rgb;
- float ink=randf(floor(FRAGCOORD.xy*.83)+fract(timecode*24.))*.004;
+ float ink=randf(floor(FRAGCOORD.xy*.83)+fract(timecode*24.))*.007;
  float dir=max(.0,dot(normalize(uv+.00001),side));
  float stress=hurt*smoothstep(.16,.67,edge)*(.37+dir*dir*.92);
  scene*=1.-vignette-.49*stress;
- scene+=vec3(.39,.021,.009)*stress+spec+ink-.002;
+ scene+=vec3(.39,.021,.009)*stress+spec+ink-.0035;
  COLOR=vec4(scene,1.);
 }

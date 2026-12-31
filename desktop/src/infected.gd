@@ -124,6 +124,11 @@ func snapshot_pose():
 	for i in next_pose.size():
 		next_pose[i]=bones.get_bone_pose(i)
 		if jump:prev_pose[i]=next_pose[i]
+# Only skip the duplicate render pass, never the physics or hitbox pose.
+func in_view(camera:Transform3D,half_width:float):
+	if corpse or wounds or injured>=13:return true
+	var v=camera*(global_position+Vector3.UP)
+	return v.z<2.1 and absf(v.x)<maxf(-v.z,.0)*half_width+2.1*(1.+half_width)
 func present(alpha:float):
 	if next_pose.is_empty() or settled_pose:return
 	if corpse and corpse.sleeping:
@@ -176,8 +181,8 @@ func park():
 		for mesh in (actor.meshes if model_id else [body]):mesh.set_instance_shader_parameter("trauma"+str(i),Vector4.ZERO)
 	wounds.clear()
 func spawn(world,p,n,rush):
+	visible=false
 	if body:
-		visible=true
 		footing.visible=true
 		upper.graph.active=true
 		upper.blend=0.
@@ -287,6 +292,9 @@ func spawn(world,p,n,rush):
 		add_child(footing)
 		intact=body.mesh
 		initial_cast=body.cast_shadow
+		actor.skeleton.show_rest_only=false
+		for mixer in actor.skin_root.find_children("*","AnimationPlayer",true,false):
+			mixer.active=false
 		upper.setup(self)
 		regions.setup(self)
 		standby=preload("res://src/active_fall.gd").new()
@@ -296,7 +304,9 @@ func spawn(world,p,n,rush):
 	quirk=fposmod(n*.61803399+.16,1.)
 	pose(.0,0.)
 	actor.sync()
+	actor.skeleton.force_update_all_bone_transforms()
 	reset_motion()
+	visible=true
 func turn(index,x,y=0.,z=0.):
 	bones.set_bone_pose_rotation(index,Quaternion.from_euler(Vector3(x,y,z)))
 func pose(dt,speed):
@@ -351,7 +361,7 @@ func struck(harm,head):
 		death_style=game.effects.register(self)
 		dying_side=1. if death_style in [0,2] else -1.
 	physics.impulse(self,hp<=0)
-	hitstop=.053 if head else .036
+	hitstop=.056 if head else (.042 if hit_joint<5 else (.035 if hit_joint>=13 else .024))
 	if hit_joint>=13:injured=hit_joint
 	if game.effects.gore==2:
 		var close=game.arms.slot==2 and game.eye.global_position.distance_squared_to(hit_position)<42.25
@@ -363,7 +373,7 @@ func struck(harm,head):
 		if id:
 			sections.cut(self,id)
 			game.noise("fracture",hit_position,-8.,randf_range(.8,1.15))
-	recoil_push=vector.slide(Vector3.UP)*(1.85 if head else (1.31 if hit_joint<5 else .91))
+	recoil_push=vector.slide(Vector3.UP)*(2.15 if head else (1.5 if hit_joint<5 else (1.06 if hit_joint>=13 else .75)))
 	count_hit+=1
 	stagger=.29
 	swing=0.

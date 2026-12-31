@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=724
+const PANEL_REVISION=725
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -134,36 +134,65 @@ func _draw():
 	else:page(g)
 	if g.report:
 		box(1028,4,880,43,BLACK)
-		type("V "+(g.delivery.running if g.delivery else "7.2.0"),1052,34,21,PAPER)
+		type("V "+(g.delivery.running if g.delivery else "7.2.5"),1052,34,21,PAPER)
 		type("%d FPS    %d DRAWS    %d ACTIVE    %s"%[Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),g.siege.alive,RenderingServer.get_current_rendering_method().to_upper()],1880,34,21,SUN,MONO,1.)
 		var vram=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		box(1228,48,680,38,BLACK)
 		box(1400,87,508,37,BLACK)
-		type("FRAMES >33 MS   %d    /    FRAMES-724.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
+		type("FRAMES >33 MS   %d    /    FRAMES-725.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
 		type("%d PRIMITIVES    %d MiB RENDERER    %d × %d"%[prim,vram,get_viewport().size.x,get_viewport().size.y],1880,74,19,PAPER,MONO,1.)
+const AMBER=Color("ffb455")
+func entry(id,caption,y):
+	var r=Rect2(114,y,544,80)
+	var hot=r.has_point(previous) if !keyboard else false
+	if hot:index=rows.size()
+	var selected=hot or (index==rows.size() and (keyboard or !Rect2(114,526,544,366).has_point(previous)))
+	rows.append([r,id])
+	var c=BLACK if selected else PAPER
+	if selected:
+		draw_colored_polygon(PackedVector2Array([Vector2(114,y),Vector2(659,y),Vector2(633,y+80),Vector2(114,y+80)]),AMBER)
+		for j in 3:stroke(Vector2(670+j*10,y+2),Vector2(645+j*10,y+78),Color(AMBER,.8-j*.2),4)
+		stroke(Vector2(557,y+40),Vector2(600,y+40),c,3)
+		for d in [-1,1]:stroke(Vector2(590,y+40+d*10),Vector2(601,y+40),c,3)
+	else:
+		box(114,y+79,521,1,Color(PAPER,.26))
+	type("0"+str(rows.size()),138,y+47,21,c if selected else SUN)
+	box(186,y+28,2,24,Color(c,.4))
+	type(caption,213,y+54,40,c,HEAD)
 func page(g):
 	if g.mode in ["Terminal","Confirm"]:
 		draw_texture_rect(shade,Rect2(0,0,1920,1080),false)
-		emblem(120,116,.88)
-		type("NOVÝ MOST   /   CENTRAL DISTRICT",257,152,23,SUN)
-		type("LAST",105,364,228,PAPER,HEAD)
-		type("TRAM",105,543,228,PAPER,HEAD)
-		box(121,583,50,5,SIGNAL)
-		type("SURVIVAL   /   LINE 07",194,597,30,SIGNAL,HEAD)
+		emblem(114,92,.85)
+		type("NOVÝ MOST    /    CENTRAL DISTRICT",252,130,22,PAPER)
+		type("LAST",105,377,190,PAPER,HEAD)
+		var join=HEAD.get_string_size("LAST",HORIZONTAL_ALIGNMENT_LEFT,-1,190).x
+		type("TRAM",128+join,377,190,AMBER,HEAD)
+		box(116,432,51,4,SIGNAL)
+		type("N I G H T   S U R V I V A L",193,442,22,PAPER)
 		if g.mode=="Terminal":
-			option("Start","NEW SURVIVAL",120,660)
-			if !g.snapshot.is_empty():option("Continue","CONTINUE",120,731)
-			var lift=71 if g.snapshot.is_empty() else 0
-			option("Settings","SETTINGS",120,802-lift)
-			if !OS.has_feature("web"):option("Close","QUIT",120,873-lift)
+			entry("Start","NEW SURVIVAL",526)
+			if !g.snapshot.is_empty():entry("Continue","CONTINUE",620)
+			entry("Settings","SETTINGS",526+94*rows.size())
+			if !OS.has_feature("web"):entry("Close","QUIT",526+94*rows.size())
 		else:
-			type("Replace the current checkpoint?",120,687,27)
-			option("Reset","START OVER",120,747)
-			option("Home","CANCEL",120,818)
-		box(120,991,545,2,Color("d4d5d361"))
-		type("21:46    •    LAST DEPARTURE",120,1032,21,GRAY)
-		type((g.delivery.running if g.delivery else "7.2.0")+"    /    SURVIVAL",1830,1032,20,PAPER,MONO,1.)
+			type("Replace the current checkpoint?",115,566,26)
+			entry("Reset","START OVER",620)
+			entry("Home","CANCEL",714)
+		for x in [116,333,550]:
+			draw_circle(Vector2(x,962),8,AMBER)
+			if x<550:box(x,960,217,4,AMBER)
+		draw_arc(Vector2(550,962),15,0,TAU,32,AMBER,2,true)
+		type("LINE 07",114,1016,20,SUN)
+		type("LAST DEPARTURE   /   21:46",246,1016,20,PAPER)
+		box(1496,82,322,55,Color("060c15bf"))
+		draw_circle(Vector2(1526,109),7,Color(SIGNAL,.75+.25*cos(g.age*4.)))
+		var ticks=int(g.age)
+		var minutes=46+floori(ticks/60.)
+		type("CAM 07  /  %02d:%02d:%02d"%[(21+floori(minutes/60.))%24,minutes%60,ticks%60],1552,117,21,PAPER)
+		shadowed=true
+		type("V "+(g.delivery.running if g.delivery else "7.2.5"),1818,1016,21,PAPER,MONO,1.)
+		shadowed=false
 		return
 	box(0,0,1920,1080,Color("090d12eb"))
 	emblem(113,81,.69)
@@ -219,7 +248,7 @@ func page(g):
 			type("Forward+   /   Vulkan" if g.weather.strong else ("WebGL 2   /   Browser" if OS.has_feature("web") else "OpenGL compatibility"),1013,633,24)
 			var high=g.weather.strong and g.files.opts.Graphics>0
 			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
-			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SSIL   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
+			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SDFGI" if g.files.opts.Graphics>=3 else "")+("   /   SSIL" if g.files.opts.Graphics==4 else ""),1013,727,22,SUN)
 			type("Zombies   /   pxltiger  +  OSCAR CREATIVO    CC BY 4.0",1013,920,17,GRAY)
 			type("Intensity controls the ankle ambush.",1013,798,22,GRAY)
 			type("Set it to 0 to disable the trap.",1013,831,22,GRAY)

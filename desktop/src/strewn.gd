@@ -52,6 +52,24 @@ static func fill(street):
 				list.append(Transform3D(basis,pos-basis*box.get_center()))
 		batch(street,sack,list,35.,true)
 		street.cover(p+Vector3(0,.35,.08),Vector3(2.,.7,.45))
+	# Concrete spalled from the curbs. Share the road material across all blocks.
+	var rubble=ORMMaterial3D.new()
+	rubble.albedo_texture=preload("res://pbr/cracked_concrete_diff.jpg")
+	rubble.orm_texture=preload("res://pbr/cracked_concrete_arm.jpg")
+	rubble.normal_enabled=true
+	rubble.normal_texture=preload("res://pbr/cracked_concrete_nor_gl.jpg")
+	var chunk=PrismMesh.new()
+	chunk.material=rubble
+	chunk.size=Vector3.ONE
+	for block in 5:
+		var pieces=[]
+		for group in 7:
+			var anchor=Vector3((1. if group%2 else -1.)*rng.randf_range(3.,6.9),.012,12.-block*16.-rng.randf_range(0.,14.))
+			for j in 9:
+				var k=rng.randf_range(.035,.21)
+				var axis=Basis(Vector3.UP,rng.randf()*TAU)*Basis(Vector3.RIGHT,rng.randf_range(-.33,.33))*Basis.from_scale(Vector3(k,.5*k,1.54*k))
+				pieces.append(Transform3D(axis,anchor+Vector3(rng.randf_range(-.54,.54),.18*k,rng.randf_range(-.75,.75))))
+		batch(street,chunk,pieces,23.,false)
 	if RenderingServer.get_current_rendering_method()!="forward_plus":return
 	var mask=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
 	var noise=FastNoiseLite.new()

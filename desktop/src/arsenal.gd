@@ -30,6 +30,7 @@ const FORE=Vector3(PI/2,0,0)
 const PIN=Vector3(0,0,PI/2)
 var view
 var shot_age=2.
+var flash_peak=0.
 var heat=0.
 var material=ShaderMaterial.new()
 var muzzle=OmniLight3D.new()
@@ -102,11 +103,14 @@ func mount(world):
 		var rot=Vector3(.38*sin(i*TAU/7),.38*cos(i*TAU/7),0)
 		star.egg(Basis.from_euler(rot)*Vector3(0,0,-.071),Vector3(.026,.026,.186),ORANGE,rot,.03)
 	star.egg(Vector3(0,0,-.088),Vector3(.058,.055,.27),"fff5b4",Vector3.ZERO,.05)
+	# Blend into the transparent viewmodel target with a real alpha channel.
+	star.primitive(QuadMesh.new().get_mesh_arrays(),Vector3(0,0,-.055),Vector3(.32,.32,1.),ORANGE,Vector3.ZERO,1.)
 	flare=star.show(self,material,false)
 	flare.layers=2
 	flare.visible=false
 	muzzle.layers=3
 	muzzle.light_color=tune.flash_tint
+	muzzle.light_specular=.18
 	muzzle.omni_range=tune.flash_range
 	muzzle.light_energy=10.
 	muzzle.light_volumetric_fog_energy=.07
@@ -236,6 +240,8 @@ func feed_update(dt):
 			loaded[SG]+=1
 			pockets[SG]-=1
 			fed+=1
+			spring_vel.y+=tune.seat_force
+			spin_vel.z-=tune.seat_force*.75
 			game.play("detent",-7.,randf_range(.96,1.04))
 	if empty:
 		var back=close+shotgun.RACK*23./40.
@@ -250,8 +256,13 @@ func feed_update(dt):
 func cycle_update(prev,dt):
 	if prev<shotgun.EJECT and shot_age>=shotgun.EJECT:
 		shotgun.eject(game)
+		spring_vel.z+=tune.pump_force*(1.-weight*.65)
+		spin_vel.z-=tune.pump_force*.42
 		game.play("rack",-6.,randf_range(.93,.99))
-	if prev<shotgun.CLOSE and shot_age>=shotgun.CLOSE:game.play("action",-7.)
+	if prev<shotgun.CLOSE and shot_age>=shotgun.CLOSE:
+		spring_vel.z-=tune.pump_force*(1.-weight*.65)
+		spin_vel.x+=tune.pump_force*.62
+		game.play("action",-7.)
 	if timer>0.:feed_update(dt)
 	if shot_age>=shotgun.CYCLE and timer==0.:
 		if next_weapon>=0:
@@ -280,7 +291,10 @@ func spread(w):
 		var key=result.collider if result.collider is Area3D else i
 		if !hits.has(key):hits[key]=[result,0.]
 		hits[key][1]+=damage
-	for hit in hits.values():game.impact(hit[0],hit[1])
+	# Keep each pellet decal and injury, with a single contact sound
+	# per surface and one hit confirmation for the whole shell.
+	var heard={}
+	for hit in hits.values():game.impact(hit[0],hit[1],heard)
 
 func ramp(t,a,b,c,d):
 	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
@@ -319,9 +333,9 @@ func shoot():
 	rounds+=1
 	cooldown=w.cadence
 	var power=(tune.shotgun_scale if slot==SG else w.lift/.042)
-	var amount=power*lerpf(1.,tune.ads_scale,weight)
-	spring_vel+=tune.gun_impulse*amount*(.47 if slot==SG else 1.)
-	spin_vel+=Vector3(tune.pitch_impulse,randf_range(-1.,1.)*tune.lateral_impulse,randf_range(-1.,1.)*tune.roll_impulse)*amount*(.46 if slot==SG else 1.)
+	var amount=power*randf_range(1.-tune.recoil_variance,1.+tune.recoil_variance)*lerpf(1.,tune.ads_scale,weight)
+	spring_vel+=tune.gun_impulse*amount*(.53 if slot==SG else 1.)
+	spin_vel+=Vector3(tune.pitch_impulse,randf_range(-1.,1.)*tune.lateral_impulse,randf_range(-1.,1.)*tune.roll_impulse)*amount*(.51 if slot==SG else 1.)
 	var control=lerpf(1.,tune.camera_ads_scale,weight)
 	camera_vel+=Vector3(tune.camera_impulse,randf_range(-tune.camera_yaw,tune.camera_yaw),randf_range(-tune.camera_roll,tune.camera_roll))*power*control
 	vibration=tune.shake_seconds*control
@@ -336,7 +350,8 @@ func shoot():
 	flare.scale=tune.flash_size*Vector3(randf_range(.67,1.15),randf_range(.58,1.1),randf_range(.69,1.46))
 	muzzle.position=flare.position
 	material.set_shader_parameter("burst",randf_range(.1,98.))
-	muzzle.light_energy=randf_range(.74,1.17)*tune.flash_energy
+	flash_peak=randf_range(.84,1.19)*tune.flash_energy*(1.25 if slot==SG else 1.)
+	muzzle.light_energy=flash_peak
 	game.attract(28)
 	game.effects.smoke_trail(flare.global_position,-global_basis.z)
 	if heat>tune.smoke_threshold:game.effects.cloud(flare.global_position,.18*heat*tune.smoke_gain,.16+heat*.26,Vector3.UP*.43-global_basis.z*.38,false,false)
@@ -395,6 +410,10 @@ func update(dt,walk,run):
 	exchange=maxf(0.,exchange-dt)
 	kick=maxf(0.,kick-dt)
 	flash-=dt
+	if flash>0.:muzzle.light_energy=flash_peak*lerpf(.18,1.,smoothstep(.0,.022,flash))
+	if slot!=SG and old_age<.055 and shot_age>=.055 and timer<=0.:
+		spring_vel.z-=tune.bolt_return*(1.-weight*.66)
+		spin_vel.x-=tune.bolt_return*.74*(1.-weight*.66)
 	flare.visible=flash>0.
 	muzzle.visible=flash>0
 	if slot==SG:cycle_update(old_age,dt)
@@ -403,6 +422,9 @@ func update(dt,walk,run):
 		var stage=1.-timer/total_reload
 		for cue in [[60./325.,"detent"],[95./325.,"cloth"],[173./325.,"cloth"],[279./325.,"detent"],[292./325.,"action"]]:
 			if clock_reload<cue[0] and stage>=cue[0]:game.play(cue[1],-9.,randf_range(.96,1.04))
+		if clock_reload<279./325. and stage>=279./325.:
+			spring_vel.y+=tune.seat_force*1.6
+			spin_vel.z+=tune.seat_force
 		clock_reload=stage
 		if timer==0.:
 			view.reload_at(1.)
@@ -477,7 +499,7 @@ func camera_kick(dt):
 	for i in n:
 		camera_vel-=(punch*w*w+camera_vel*2.*w*tune.camera_damping)*h
 		punch+=camera_vel*h
-	var force=punch.limit_length(.039)+shake
+	var force=punch.limit_length(tune.camera_limit)+shake
 	vibration=maxf(0.,vibration-dt)
 	return force
 
