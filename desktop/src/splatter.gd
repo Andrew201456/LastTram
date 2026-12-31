@@ -5,9 +5,7 @@ var tracks=[]
 var elapsed=0.
 var splats=0
 var budget=2
-func launch(p,dir,head):
-	global_position=p
-	budget=5 if head else 2
+func prepare():
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.use_colors=true
@@ -31,10 +29,19 @@ func launch(p,dir,head):
 	bead.material=mat
 	mm.mesh=bead
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mm.instance_count=126
+	multimesh=mm
+func launch(p,dir,head):
+	tracks.clear()
+	splats=0
+	elapsed=0.
+	global_position=p
+	budget=5 if head else 2
+	var mm=multimesh
 	var right=dir.cross(Vector3.UP).normalized()
 	var up=right.cross(dir)
 	var count=21 if head else 11
-	mm.instance_count=count*6
+	mm.visible_instance_count=count*6
 	for i in count:
 		var theta=i*2.39996+randf_range(-.24,.24)
 		var side=right*cos(theta)+up*sin(theta)
@@ -45,7 +52,6 @@ func launch(p,dir,head):
 			var deviation=Vector3(randf_range(-.12,.12),randf_range(-.08,.12),randf_range(-.09,.09))
 			tracks.append([velocity*(1.-j*.098)+deviation,width*randf_range(.47,1.02),randf_range(.44,.9),false])
 			mm.set_instance_color(i*6+j,Color(randf_range(.43,.88),.004,.008))
-	multimesh=mm
 	tick(0.)
 func tick(dt):
 	elapsed+=dt

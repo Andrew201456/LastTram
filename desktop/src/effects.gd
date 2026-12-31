@@ -52,35 +52,122 @@ func _ready():
 	burst.light_volumetric_fog_energy=1.36
 	burst.visible=false
 	add_child(burst)
+var free_marks=[]
+var free_puffs=[]
+var free_fans=[]
+var free_chips=[]
+func prepare():
+	for i in 80:free_marks.append(make_mark())
+	for i in 39:free_puffs.append(make_puff())
+	for i in 10:
+		var jet=preload("res://src/splatter.gd").new()
+		add_child(jet)
+		jet.prepare()
+		release(jet,free_fans)
+	for i in 44:make_chip(i)
+	for kind in ["dust","mist","spray","breath"]:
+		jets.pool[kind]=[]
+		for i in (2 if kind=="breath" else 7):
+			jets.pool[kind].append(jets.make(self,kind))
+	for i in 9:make_smoke()
+func preview(at):
+	var p=at+Vector3.FORWARD*.8
+	for kind in ["dust","mist","spray","breath"]:jets.emit(self,kind,p,Vector3.UP)
+	cloud(p,.3,.2,Vector3.ZERO,false,false)
+	stain(p,Vector3.BACK,false,.1)
+	smoke_trail(p,Vector3.FORWARD)
+	trail(p,at+Vector3.FORWARD*3.,.05)
+func release(node,list):
+	node.visible=false
+	list.append(node)
+func make_mark():
+	var mark=MeshInstance3D.new()
+	mark.mesh=PlaneMesh.new()
+	mark.material_override=ShaderMaterial.new()
+	mark.material_override.shader=preload("res://fx/impact.gdshader")
+	mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.visible=false
+	add_child(mark)
+	return mark
+func make_puff():
+	var m=MeshInstance3D.new()
+	m.mesh=QuadMesh.new()
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.material_override=ShaderMaterial.new()
+	m.material_override.shader=preload("res://fx/burst.gdshader")
+	m.visible=false
+	add_child(m)
+	return m
+func make_chip(i):
+	var r=RandomNumberGenerator.new()
+	r.seed=840+i
+	var ivory=i%4!=3
+	var chip=MeshInstance3D.new()
+	var s=r.randf_range(.012,.036)
+	if ivory:
+		var points=PackedVector3Array([Vector3(-.6,.0,.42)*s,Vector3(.34,-.16,.5)*s,Vector3(.62,.0,-.38)*s,Vector3(-.52,.17,-.28)*s,Vector3(-.12,-.28,-.23)*s,Vector3(-.21,.17,.09)*s])
+		chip.mesh=shard(points)
+	else:
+		var lump=SphereMesh.new()
+		lump.radius=s*.71
+		lump.height=s*1.12
+		lump.radial_segments=9
+		lump.rings=5
+		chip.mesh=lump
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://fx/fragment.gdshader")
+	mat.set_shader_parameter("bone",ivory)
+	chip.material_override=mat
+	chip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var item=RigidBody3D.new()
+	item.name="Chip"
+	item.set_meta("fragment",true)
+	item.collision_layer=0
+	item.collision_mask=0
+	item.freeze=true
+	item.mass=.023
+	item.angular_damp=.8
+	var hull=CollisionShape3D.new()
+	hull.shape=BoxShape3D.new()
+	hull.shape.size=Vector3.ONE*s
+	item.add_child(hull)
+	item.add_child(chip)
+	add_child(item)
+	release(item,free_chips)
+func release_item(item):
+	if !item.has_meta("fragment"):
+		item.queue_free()
+		return
+	item.freeze=true
+	item.collision_mask=0
+	item.get_child(1).scale=Vector3.ONE
+	release(item,free_chips)
 func reset():
 	jets.reset()
 	corpses.clear()
 	for ray in trails:ray[0].visible=false
-	for fan in fans:fan.queue_free()
+	for fan in fans:release(fan,free_fans)
 	fans.clear()
-	for item in loose:item[0].queue_free()
+	for item in loose:release_item(item[0])
 	loose.clear()
 	for e in smoke:e.emitting=false
 	timer=0.
 	burst.visible=false
-	for m in marks:m.queue_free()
-	for cloud in puffs:cloud[0].queue_free()
+	for m in marks:release(m,free_marks)
+	for puff in puffs:release(puff[0],free_puffs)
 	marks.clear()
 	puffs.clear()
 func cloud(p,span,life,velocity,hot,blood):
-	if puffs.size()>38:return
-	var m=MeshInstance3D.new()
-	m.mesh=QuadMesh.new()
+	if free_puffs.is_empty():return
+	var m=free_puffs.pop_back()
+	m.visible=true
 	m.mesh.size=Vector2.ONE*span
-	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://fx/burst.gdshader")
+	var mat=m.material_override
+	mat.set_shader_parameter("age",0.)
 	mat.set_shader_parameter("phase",randf_range(0.,25.))
 	mat.set_shader_parameter("flash",hot)
 	mat.set_shader_parameter("blood",blood)
-	m.material_override=mat
 	m.extra_cull_margin=span
-	add_child(m)
 	m.position=p
 	puffs.append([m,life,life,velocity])
 func hit(p,n,flesh):
@@ -92,17 +179,13 @@ func stain(p,n,flesh,width,pool=false):
 	if flesh and n.y>.93:
 		p=Vector3(p.x,.022+randf_range(.001,.004),p.z)
 		n=Vector3.UP
-	var mark=MeshInstance3D.new()
-	var shape=PlaneMesh.new()
-	shape.size=Vector2.ONE*width
-	mark.mesh=shape
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://fx/impact.gdshader")
+	var mark=free_marks.pop_back() if free_marks else marks.pop_front()
+	mark.visible=true
+	mark.mesh.size=Vector2.ONE*width
+	var mat=mark.material_override
+	mat.set_shader_parameter("opacity",1.)
 	mat.set_shader_parameter("organic",flesh)
 	mat.set_shader_parameter("offset",randf_range(.01,99.))
-	mark.material_override=mat
-	mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mark)
 	mark.position=p+n*.003
 	mark.basis=Basis(Quaternion(Vector3.UP,n.normalized()))
 	marks.append(mark)
@@ -112,7 +195,7 @@ func stain(p,n,flesh,width,pool=false):
 	if marks.size()>62:
 		var old=marks[marks.size()-63]
 		old.set_meta("remaining",minf(.52,old.get_meta("remaining")))
-	if marks.size()>80:marks.pop_front().queue_free()
+	
 func explode(p,game):
 	burst.position=p
 	timer=.57
@@ -148,13 +231,13 @@ func tick(dt):
 		if m.get_meta("pool"):m.scale=Vector3.ONE*lerpf(.15,1.,smoothstep(.0,3.7,24.-left))
 		if left<1.:m.material_override.set_shader_parameter("opacity",maxf(0.,left))
 		if left<=0:
-			m.queue_free()
+			release(m,free_marks)
 			marks.remove_at(i)
 	for i in range(fans.size()-1,-1,-1):
 		var fan=fans[i]
 		fan.tick(dt)
 		if fan.elapsed>.91:
-			fan.queue_free()
+			release(fan,free_fans)
 			fans.remove_at(i)
 	for i in range(loose.size()-1,-1,-1):
 		loose[i][1]-=dt
@@ -162,7 +245,7 @@ func tick(dt):
 			for m in loose[i][0].get_children():
 				if m is Node3D and !(m is CollisionShape3D):m.scale=Vector3.ONE*maxf(.001,loose[i][1]/.53)
 		if loose[i][1]<=0.:
-			loose[i][0].queue_free()
+			release_item(loose[i][0])
 			loose.remove_at(i)
 	if timer>0:
 		timer=maxf(0.,timer-dt)
@@ -172,7 +255,7 @@ func tick(dt):
 		var a=puffs[i]
 		a[1]-=dt
 		if a[1]<=0.:
-			a[0].queue_free()
+			release(a[0],free_puffs)
 			puffs.remove_at(i)
 		else:
 			a[0].position+=a[3]*dt
@@ -182,7 +265,7 @@ func tick(dt):
 var loose=[]
 var smoke=[]
 func discard(game,visual,center,size,velocity,spin,mass,life,cue):
-	while loose.size()>=54:loose.pop_front()[0].queue_free()
+	while loose.size()>=54:release_item(loose.pop_front()[0])
 	var item=RigidBody3D.new()
 	item.name="Ejected"
 	item.collision_layer=0
@@ -212,43 +295,43 @@ func discard(game,visual,center,size,velocity,spin,mass,life,cue):
 		item.body_entered.connect(func(_body):game.noise(cue,item.global_position,-15 if mass<.02 else -7,randf_range(.91,1.08)),CONNECT_ONE_SHOT)
 	loose.append([item,life])
 	return item
+func make_smoke():
+	var fog=GPUParticles3D.new()
+	fog.emitting=false
+	fog.one_shot=true
+	fog.amount=9
+	fog.lifetime=.56
+	fog.explosiveness=.74
+	fog.local_coords=false
+	fog.fixed_fps=0
+	fog.visibility_aabb=AABB(Vector3(-2,-2,-2),Vector3(4,4,4))
+	fog.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m=ParticleProcessMaterial.new()
+	m.gravity=Vector3(.32,1.3,0)
+	m.spread=25.
+	m.initial_velocity_min=.19
+	m.initial_velocity_max=.84
+	m.scale_min=.51
+	m.scale_max=1.18
+	var fade=GradientTexture1D.new()
+	fade.gradient=Gradient.new()
+	fade.gradient.colors=PackedColorArray([Color(1,1,1,.28),Color(1,1,1,0)])
+	m.color_ramp=fade
+	fog.process_material=m
+	var q=QuadMesh.new()
+	q.size=Vector2.ONE*.22
+	q.material=ShaderMaterial.new()
+	q.material.shader=preload("res://fx/propellant.gdshader")
+	fog.draw_pass_1=q
+	add_child(fog)
+	smoke.append(fog)
 func smoke_trail(origin,forward):
 	var fog:GPUParticles3D
 	for emitter in smoke:
 		if !emitter.emitting:
 			fog=emitter
 			break
-	if !fog:
-		if smoke.size()>=9:return
-		fog=GPUParticles3D.new()
-		fog.emitting=false
-		fog.one_shot=true
-		fog.amount=9
-		fog.lifetime=.56
-		fog.explosiveness=.74
-		fog.local_coords=false
-		fog.fixed_fps=0
-		fog.visibility_aabb=AABB(Vector3(-2,-2,-2),Vector3(4,4,4))
-		fog.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m=ParticleProcessMaterial.new()
-		m.gravity=Vector3(.32,1.3,0)
-		m.spread=25.
-		m.initial_velocity_min=.19
-		m.initial_velocity_max=.84
-		m.scale_min=.51
-		m.scale_max=1.18
-		var fade=GradientTexture1D.new()
-		fade.gradient=Gradient.new()
-		fade.gradient.colors=PackedColorArray([Color(1,1,1,.28),Color(1,1,1,0)])
-		m.color_ramp=fade
-		fog.process_material=m
-		var q=QuadMesh.new()
-		q.size=Vector2.ONE*.22
-		q.material=ShaderMaterial.new()
-		q.material.shader=preload("res://fx/propellant.gdshader")
-		fog.draw_pass_1=q
-		add_child(fog)
-		smoke.append(fog)
+	if !fog:return
 	fog.global_position=origin
 	fog.process_material.direction=forward
 	fog.restart()
@@ -262,9 +345,8 @@ func wound(game,p,dir,head,lethal,victim):
 	if gore==0:return
 	jets.emit(self,"spray",p,dir)
 	if gore==2 or head:jets.emit(self,"mist",p,dir)
-	while fans.size()>=10:fans.pop_front().queue_free()
-	var jet=preload("res://src/splatter.gd").new()
-	add_child(jet)
+	var jet=free_fans.pop_back() if free_fans else fans.pop_front()
+	jet.visible=true
 	jet.launch(p,dir,head)
 	fans.append(jet)
 	cloud(p+dir*.09,.5 if head else .28,.235,dir*.87+Vector3.UP*.21,false,true)
@@ -273,29 +355,18 @@ func wound(game,p,dir,head,lethal,victim):
 	if lethal:stain(victim.global_position+dir*.38,Vector3.UP,true,1.34 if head else 1.05,true)
 	if !head:return
 	for i in (11 if lethal else 3):
-		var ivory=i%4!=3
-		var chip=MeshInstance3D.new()
-		var s=randf_range(.012,.036)
-		if ivory:
-			var points=PackedVector3Array([Vector3(-.6,.0,.42)*s,Vector3(.34,-.16,.5)*s,Vector3(.62,.0,-.38)*s,Vector3(-.52,.17,-.28)*s,Vector3(-.12,-.28,-.23)*s,Vector3(-.21,.17,.09)*s])
-			chip.mesh=shard(points)
-		else:
-			var lump=SphereMesh.new()
-			lump.radius=s*.71
-			lump.height=s*1.12
-			lump.radial_segments=9
-			lump.rings=5
-			chip.mesh=lump
-		var mat=ShaderMaterial.new()
-		mat.shader=preload("res://fx/fragment.gdshader")
-		mat.set_shader_parameter("bone",ivory)
-		chip.material_override=mat
-		chip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(chip)
-		chip.global_position=p+dir*.09
+		if free_chips.is_empty():break
+		while loose.size()>=54:release_item(loose.pop_front()[0])
+		var item=free_chips.pop_back()
+		item.global_transform=Transform3D(Basis.IDENTITY,p+dir*.09)
+		item.visible=true
+		item.collision_mask=1
+		item.freeze=false
 		var tumble=Vector3(randf_range(-24.,24.),randf_range(-17.,17.),randf_range(-18.,18.))
-		var speed=dir*randf_range(.49,3.8)+tumble*.122+Vector3.UP*2.
-		discard(game,chip,Vector3.ZERO,Vector3.ONE*s,speed,tumble,.023,4.2,"")
+		item.linear_velocity=dir*randf_range(.49,3.8)+tumble*.122+Vector3.UP*2.
+		item.angular_velocity=tumble
+		item.sleeping=false
+		loose.append([item,4.2])
 
 static func shard(p):
 	var mesh=SurfaceTool.new()

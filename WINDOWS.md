@@ -56,3 +56,15 @@ Gore defaults to Normal. Off suppresses new blood effects. Extreme enables letha
 Run the combat73, feedback and shotgun_test scripts with -- qa in separate disposable test profiles. For the dry 30-shot comparison, run qa/mix_test.gd in separate processes with and without -- new. The fixture keeps the same master limiter across runs and samples before and after it. Use mix_layers.py with the complete project's directory to regenerate the five one-shots from the original recordings. The update contains no replacement source GLBs.
 
 The qa visual scripts require Godot 4.8, a complete desktop project, a writable SHOTS directory with a trailing slash, and -- qa. Run with a fixed 60 Hz simulation. For all reload frames set ALL=1 with studio73.gd. The controlled AA test mini73.gd uses a small section of boulevard geometry and a moving camera. It is not a GPU benchmark for the full map.
+
+## 7.2.3 • First ambush test
+
+Use Settings → Check for updates on LastTram-Shotgun.exe. Restart once after READY NEXT LAUNCH. The original executable stays in place. Start a fresh run and look down the rails a few metres ahead. Aim at the prone head to prevent the ambush or walk straight up to the body. Strike (default V) frees your ankle. A surviving attacker can still crawl. This hazard is separate from the wave roster. Older saves resume without adding the encounter. An in-progress grip restores as a crawler to prevent a repeated grab.
+
+Intensity controls this encounter only. Zero hides an untriggered sleeper. Reduce camera shake dampens movement while preserving aim and recoil. Options persist in user://options.json. Other scares and the director are deferred until playtesting.
+
+F8 shows diagnostics. Check %APPDATA%\Godot\app_userdata\Last Tram\frames-723.csv after closing the game normally. One previous session is kept as frames-723.csv.prev. Slow rows use elapsed wall time between process frames above 33 ms and include events occurring in that interval. Association alone does not establish cause. Settings rows measure individual CPU steps. The to_post_draw row measures through the next render callback, which is not a GPU fence. Unsupported driver counters can read zero.
+
+For a reproducible script benchmark use a clean test profile with the 7.2.0 base. Set PATCH to an absolute Windows feed pack path for the version being tested. Run Godot 4.8 with --headless --debug --profiling --main-pack LastTram-Shotgun.exe --script /absolute/path/to/qa/perf74.gd -- qa. For a graphical trace, remove --headless and add --gpu-profile. The fixture fixes the random seed, edits two presets and two unrelated settings, then times six spawn, fire and lethal impact cycles. The qa flag bypasses interactive shader warm-up. Test regular startup separately. Run desktop/tests/ambush.gd in an isolated profile against the complete matching project with -- qa.
+
+Preparing rigs and the first visible shader variants moves some cost into initial loading. The pool covers the common combat effects and bodies. Unique severed surfaces, casings and some sparks still incur work on demand. No model or texture data is replaced by this patch.

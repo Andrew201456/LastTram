@@ -83,6 +83,7 @@ var hit_dir=Vector2.ZERO
 var ricochet_gate=0.
 func _ready():
 	get_tree().auto_accept_quit=false
+	perf.begin(get_tree())
 	files.preferences()
 	if OS.has_feature("web"):files.opts.Fullscreen=0
 	display.owner_game=self
@@ -139,6 +140,8 @@ func initialize():
 		optic.setup(self)
 	soundscape()
 	options(true)
+	await warm()
+	if quitting:return
 	loaded=true
 	snapshot=files.read_save(self)
 	menu()
@@ -213,43 +216,77 @@ func noise(id,p,db,speed,source=null):
 			a.volume_db=db-(7. if line(p,eye.global_position,1) else 0.)
 			a.play()
 			break
+var trap=preload("res://src/ankle.gd").new()
+var perf=preload("res://src/frame_log.gd").new()
+var applied={}
 func options(first=false):
 	var config=files.opts
-	AudioServer.set_bus_volume_db(0,linear_to_db(config.Audio*.097))
-	weather.quality(config.Graphics)
-	effects.gore=config.Gore
+	var diff=[]
+	for id in config:
+		if applied.get(id)!=config[id]:diff.append(id)
+	if diff.is_empty():return
+	perf.applying(diff)
+	var t=Time.get_ticks_usec()
+	var graphics="Graphics" in diff
+	var screen="Resolution" in diff or "Fullscreen" in diff
+	var sampling="Anti-aliasing" in diff
 	var vp=get_viewport()
 	var aa=config["Anti-aliasing"]
 	if !weather.strong and aa!=2:aa=-1
-	if optic:optic.target.msaa_3d=Viewport.MSAA_2X if config.Graphics>=1 else Viewport.MSAA_DISABLED
-	if aa!=1:vp.use_taa=false
-	vp.msaa_3d=Viewport.MSAA_2X if aa==2 else Viewport.MSAA_DISABLED
-	if weather.strong:vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if aa==0 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if aa==3 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale=.70 if aa==3 else 1.
-	if aa==1:vp.use_taa=true
-	vp.fsr_sharpness=.38
-	vp.mesh_lod_threshold=[2.5,1.8,1.3,1.,.75][config.Graphics]
-	weather.lighting(config.Lighting==1)
-	weather.focus(mode in ["Terminal","Confirm","Lost"])
-	street.quality(config.Graphics,weather.strong)
-	beam.light_energy=config["Lamp power"]*.92
-	beam.shadow_enabled=config.Graphics>=1
-	Engine.max_fps=120
-	if OS.has_feature("web"):
-		if !first:
-			var was_full=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
-			if bool(config.Fullscreen)!=was_full:DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if config.Fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-		if config.Resolution>0:
-			var h=float(DisplayServer.window_get_size().y)
-			get_viewport().scaling_3d_scale=clampf(get_viewport().scaling_3d_scale*[0.,1080.,1440.,2160.][config.Resolution]/maxf(h,1.),.3,2.)
-		return
-	if DisplayServer.get_name()!="headless" and !(first and "--windowed" in OS.get_cmdline_args()):
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if config.Fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-		var dimensions=[DisplayServer.screen_get_size() if config.Fullscreen else Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)][config.Resolution]
-		if !config.Fullscreen:DisplayServer.window_set_size(dimensions)
-		elif config.Resolution>0:
-			get_viewport().scaling_3d_scale=clampf(get_viewport().scaling_3d_scale*float(dimensions.y)/DisplayServer.screen_get_size().y,.25,2.)
+	if "Audio" in diff:AudioServer.set_bus_volume_db(0,linear_to_db(config.Audio*.097))
+	if "Intensity" in diff:trap.enabled(self)
+	if "Gore" in diff:effects.gore=config.Gore
+	if "Lamp power" in diff:beam.light_energy=config["Lamp power"]*.92
+	if applied.is_empty():Engine.max_fps=120
+	t=perf.step("controls",t)
+	if graphics:
+		weather.quality(config.Graphics)
+		t=perf.step("environment",t)
+		var mq=Viewport.MSAA_2X if config.Graphics>=1 else Viewport.MSAA_DISABLED
+		if optic and optic.target.msaa_3d!=mq:optic.target.msaa_3d=mq
+		vp.mesh_lod_threshold=[2.5,1.8,1.3,1.,.75][config.Graphics]
+		if beam.shadow_enabled!=(config.Graphics>=1):beam.shadow_enabled=config.Graphics>=1
+		t=perf.step("viewmodel+lod",t)
+		street.quality(config.Graphics,weather.strong)
+		t=perf.step("street+probes",t)
+		weather.focus(mode in ["Terminal","Confirm","Lost"])
+	if sampling:
+		if aa!=1 and vp.use_taa:vp.use_taa=false
+		var samples=Viewport.MSAA_2X if aa==2 else Viewport.MSAA_DISABLED
+		if vp.msaa_3d!=samples:vp.msaa_3d=samples
+		var fx=Viewport.SCREEN_SPACE_AA_FXAA if aa==0 else Viewport.SCREEN_SPACE_AA_DISABLED
+		if weather.strong and vp.screen_space_aa!=fx:vp.screen_space_aa=fx
+		var scaling=Viewport.SCALING_3D_MODE_FSR2 if aa==3 else Viewport.SCALING_3D_MODE_BILINEAR
+		if vp.scaling_3d_mode!=scaling:vp.scaling_3d_mode=scaling
+		if aa==1 and !vp.use_taa:vp.use_taa=true
+		if aa==3:vp.fsr_sharpness=.38
+		t=perf.step("AA",t)
+	if "Lighting" in diff or graphics:
+		weather.lighting(config.Lighting==1)
+		t=perf.step("lighting",t)
+	var window=DisplayServer.get_name()!="headless" and !(first and "--windowed" in OS.get_cmdline_args())
+	if screen and window:
+		var target_mode=DisplayServer.WINDOW_MODE_FULLSCREEN if config.Fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode()!=target_mode and !(first and OS.has_feature("web")):
+			DisplayServer.window_set_mode(target_mode)
+		t=perf.step("window_mode",t)
+		if !config.Fullscreen and !OS.has_feature("web"):
+			var dimensions=[Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)][config.Resolution]
+			if DisplayServer.window_get_size()!=dimensions:DisplayServer.window_set_size(dimensions)
+		t=perf.step("resolution",t)
+	if screen or sampling:
+		var ratio=.70 if aa==3 else 1.
+		if window and config.Resolution and (config.Fullscreen or OS.has_feature("web")):
+			var h=DisplayServer.window_get_size().y if OS.has_feature("web") else DisplayServer.screen_get_size().y
+			ratio=clampf(ratio*[0.,1080.,1440.,2160.][config.Resolution]/maxf(h,1.),.25,2.)
+		if !is_equal_approx(vp.scaling_3d_scale,ratio):vp.scaling_3d_scale=ratio
+		perf.step("render_scale",t)
+	applied=config.duplicate()
+func change_option():
+	var now=Time.get_ticks_usec()
+	if !files.remember():message("Could not save preferences")
+	perf.step("config_save",now)
+	options()
 var old_eye:Transform3D
 var new_eye:Transform3D
 var camera_ready=false
@@ -260,6 +297,7 @@ func state(s):
 	camera_ready=false
 	mode=s
 	effects.freeze_items(s!="Street")
+	if trap.z and trap.z.physics:trap.z.physics.pause(s!="Street",trap.z)
 	for z in crowd:
 		if z.physics:z.physics.pause(s!="Street",z)
 	if OS.has_feature("web"):
@@ -276,12 +314,75 @@ func state(s):
 	display.rows.clear()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if s=="Street" else Input.MOUSE_MODE_VISIBLE
 	for a in positional:a.stream_paused=s not in ["Street","Terminal"]
+var spare=[]
+var planning=0
+var budget_frame=-1
+func can_plan():
+	var frame=Engine.get_physics_frames()
+	if frame!=budget_frame:
+		planning=0
+		budget_frame=frame
+	if planning>=3:return false
+	planning+=1
+	return true
+func borrow(p,n,rush):
+	var z
+	if spare.is_empty():
+		for old in crowd:
+			if old.hp<=0 and old.corpse.sleeping:
+				crowd.erase(old)
+				park(old)
+				break
+	if spare.is_empty():
+		z=Hostile.new()
+		add_child(z)
+	else:z=spare.pop_back()
+	z.spawn(self,p,n,rush)
+	return z
+func park(z):
+	effects.corpses.erase(z)
+	for sound in attached.keys():
+		if attached[sound][0].get_ref()==z:
+			sound.stop()
+			attached.erase(sound)
+	z.park()
+	if spare.size()<36:spare.append(z)
+	else:z.queue_free()
+func warm():
+	# Keep the loader in front of actual first draws including the two weapon rigs.
+	for i in 36:
+		var z=Hostile.new()
+		add_child(z)
+		z.spawn(self,Vector3(0,0,-8.),i,true)
+		park(z)
+	effects.prepare()
+	if DisplayServer.get_name()!="headless" and !"qa" in OS.get_cmdline_user_args():
+		hero.position=Vector3(0,0,14.1)
+		eye.position=Vector3.UP*1.61
+		arms.visible=true
+		var z=borrow(Vector3(0,0,10.),2,true)
+		var original=arms.slot
+		arms.update(.016,Vector2.ZERO,false)
+		for slot in [0,2]:
+			arms.slot=slot
+			arms.select_rig()
+			arms.animate(0.)
+			arms.flare.visible=true
+			effects.preview(eye.global_position)
+			await RenderingServer.frame_post_draw
+			if quitting:return
+		arms.slot=original
+		arms.reset()
+		arms.select_rig()
+		park(z)
+		effects.reset()
+		arms.visible=false
+		await get_tree().process_frame
 func clean():
+	trap.clear(self)
 	effects.reset()
 	for e in crowd+stage:
-		e.regions.disable()
-		e.collision_layer=0
-		e.queue_free()
+		park(e)
 	crowd.clear()
 	stage.clear()
 	attached.clear()
@@ -303,22 +404,19 @@ func menu():
 	street.car.position.z=-64.
 	street.used([],true)
 	for i in 13:
-		var z=Hostile.new()
-		add_child(z)
 		var p=Vector3(.45+(i%5)*1.62,0,9.5-int(i/5)*3.1)
 		if i==1:p=Vector3(1.16,0,12.41)
 		if i==2:p=Vector3(3.64,0,8.35)
-		z.spawn(self,p,3 if i==1 else i,true)
+		var z=borrow(p,3 if i==1 else i,true)
 		z.collision_layer=0
 		z.regions.disable()
 		stage.append(z)
 func spawn(p,rush,n=-1):
-	var e=Hostile.new()
-	add_child(e)
+	perf.event("spawn")
 	if n<0:
 		n=counter
 		counter+=1
-	e.spawn(self,p,n,rush)
+	var e=borrow(p,n,rush)
 	siege.tune(e)
 	crowd.append(e)
 	return e
@@ -390,8 +488,10 @@ func start(resume=false):
 				for id in range(2,6):
 					if int(snapshot.loss[crowd.size()-1]) & (1<<id):e.sections.cut(e,id,false)
 		siege.restore(snapshot)
+		trap.start(self,snapshot.get("ankle",[]))
 	else:
 		siege.begin()
+		trap.start(self,[trap.DORMANT,trap.SITE.x,trap.SITE.z,75.])
 	street.used(done,true)
 	hero.rotation.y=yaw
 	eye.rotation=Vector3(pitch,0,0)
@@ -434,6 +534,7 @@ func damage(amount,source=null):
 		state("Lost")
 		play("voice0",-6,.73)
 func impact(r,harm):
+	perf.event("impact")
 	var target=r.collider.get_meta("target",null) if r.collider is Area3D else null
 	var infected=target!=null
 	if infected:
@@ -442,7 +543,9 @@ func impact(r,harm):
 		critical=joint==4
 		var dir=eye.global_position.direction_to(r.position)
 		target.contact(r.position,dir,joint)
+		if target==trap.z and critical:harm=maxf(harm,target.hp)
 		target.struck(harm,critical)
+		if target==trap.z:trap.after_hit()
 		fatal=target.hp<=0
 		indicator=arms.tune.kill_seconds if fatal else (arms.tune.critical_seconds if critical else arms.tune.hit_seconds)
 		play("crown" if critical else ("finishhit" if fatal else "bodymark"),arms.tune.hit_volume,randf_range(.96,1.04))
@@ -567,6 +670,7 @@ func held(action):
 	return keys.has(files.commands[action])
 func _input(e):
 	if !loaded or quitting:return
+	if mode=="Settings" and display.slider_input(e):return
 	if e is InputEventMouseMotion:
 		if mode=="Street" and lockout<=0 and (!OS.has_feature("web") or e.screen_relative.length_squared()<160000):
 			var v=e.screen_relative*.00031*files.opts.Sensitivity*(1.-arms.weight*.41)
@@ -621,9 +725,11 @@ func command(id):
 		"Rifle":arms.switch_to(0)
 		"Pistol":arms.switch_to(1)
 		"Shotgun":arms.switch_to(arms.SG)
-		"Strike":arms.melee()
+		"Strike":
+			if trap.holding():trap.kick(self)
+			else:arms.melee()
 		"Jump":
-			if hero.is_on_floor() and !low:hero.velocity.y=4.35
+			if hero.is_on_floor() and !low and !trap.holding():hero.velocity.y=4.35
 		"Map":state("Plan")
 		"Interact":use(target)
 		"Lamp":
@@ -674,6 +780,7 @@ func controller(dt):
 	var accel=(32 if hero.is_on_floor() else 9)*dt
 	hero.velocity.x=move_toward(hero.velocity.x,wish.x,accel)
 	hero.velocity.z=move_toward(hero.velocity.z,wish.z,accel)
+	if trap.holding():hero.velocity=Vector3.ZERO
 	hero.velocity.y-=dt*13.8
 	hero.move_and_slide()
 	if dive>0. and (hero.is_on_wall() or hero.is_on_floor()):
@@ -726,6 +833,7 @@ func _physics_process(dt):
 	arms.begin_step()
 	old_eye=eye.global_transform
 	for z in crowd:z.physics_pose()
+	if trap.z:trap.z.physics_pose()
 	minutes+=dt
 	lockout-=dt
 	pain=maxf(0.,pain-dt*1.25)
@@ -744,12 +852,14 @@ func _physics_process(dt):
 	if arms.slot==0 and held("Fire"):arms.shoot()
 	assault(dt)
 	street.tick(dt,done)
+	trap.tick(self,dt)
+	if mode!="Street":return
 	for i in range(crowd.size()-1,-1,-1):
 		var z=crowd[i]
 		z.tick(dt)
 		if z.death>10.:
 			crowd.remove_at(i)
-			z.queue_free()
+			park(z)
 		if mode!="Street":return
 	siege.count()
 	next_vapor-=dt
@@ -789,6 +899,7 @@ func _process(dt):
 		eye.global_transform=old_eye.interpolate_with(new_eye,alpha)
 		arms.render(alpha)
 		for z in crowd:z.present(alpha)
+		if trap.z and trap.phase!=trap.DORMANT:trap.z.present(alpha)
 	if weather.update(dt,eye,!files.opts.Lightning):play("thunder",-7,randf_range(.86,1.06))
 	if !stage.is_empty():
 		street.tick(dt,[])
@@ -809,12 +920,15 @@ func _process(dt):
 		if stamp>4.:state("Won")
 	weather.wind(eye,hero.velocity,wind_mix,slide+dive)
 	street.pools.refresh(dt,eye)
+func _exit_tree():
+	perf.close(get_tree())
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="Street":state("Break")
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():shutdown()
 func shutdown():
 	if quitting:return
 	quitting=true
+	perf.close(get_tree())
 	var start_ms=Time.get_ticks_msec()
 	while Time.get_ticks_msec()-start_ms<110:await get_tree().process_frame
 	for a in flat+positional+ambient+[storm]:

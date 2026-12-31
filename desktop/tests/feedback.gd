@@ -43,7 +43,7 @@ func go():
 	a.shoot()
 	verify(e.hp<100. and e.injured==17 and e.hitstop>0. and g.indicator>0.,"leg hit and hitstop")
 	verify(g.effects.loose.size()==1 and g.effects.loose[0][0] is RigidBody3D and g.effects.loose[0][0].angular_velocity.length()>5.,"spinning brass")
-	verify(g.effects.smoke.size()==1 and g.effects.smoke[0] is GPUParticles3D and a.muzzle.visible,"smoke and flash")
+	verify(g.effects.smoke.size()==9 and g.effects.smoke.filter(func(f):return f is GPUParticles3D and f.emitting).size()==1 and a.muzzle.visible,"smoke and flash")
 	verify(g.mix.voices.size()==4 and g.mix.voices.values().all(func(v):return v.playing and v.bus=="Weapons" and v.max_polyphony==6 and v.stream is AudioStreamRandomizer),"four live layers on Weapons")
 	var pulse=a.camera_kick(.016)
 	a.update(.016,Vector2.ZERO,false)

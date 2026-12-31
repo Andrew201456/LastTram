@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=722
+const PANEL_REVISION=723
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -12,6 +12,23 @@ var rows=[]
 var index=0
 var shade=GradientTexture2D.new()
 var keyboard=true
+var dragging=false
+const SLIDER=Rect2(441,858,310,38)
+func slider_input(e):
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if !e.pressed and dragging:
+			dragging=false
+			owner_game.change_option()
+			return true
+		if e.pressed and SLIDER.has_point(e.position):dragging=true
+	elif !(e is InputEventMouseMotion):return false
+	if !dragging:return false
+	if e is InputEventMouseMotion and !(e.button_mask&MOUSE_BUTTON_MASK_LEFT):
+		dragging=false
+		owner_game.change_option()
+		return false
+	owner_game.files.opts.Intensity=roundi(clampf((e.position.x-SLIDER.position.x)/SLIDER.size.x,0.,1.)*100.)
+	return true
 var shadowed=false
 var previous=Vector2.ZERO
 func _ready():
@@ -88,10 +105,10 @@ func activate(id,dir):
 			if id in g.files.commands:g.remapping=id
 			if id in g.files.opts:
 				var bound=g.files.RANGE[id]
-				if id=="Anti-aliasing" and !g.weather.strong:g.files.opts[id]=0 if g.files.opts[id]==2 else 2
+				if id=="Intensity":g.files.opts[id]=clampi(g.files.opts[id]+dir*5,0,100)
+				elif id=="Anti-aliasing" and !g.weather.strong:g.files.opts[id]=0 if g.files.opts[id]==2 else 2
 				else:g.files.opts[id]=wrapi(g.files.opts[id]+dir,bound[0],bound[1]+1)
-				g.files.remember()
-				g.options()
+				g.change_option()
 func emblem(x,y,scale_factor=1.):
 	draw_set_transform(Vector2(x,y),0,Vector2.ONE*scale_factor)
 	box(0,0,83,63,SUN)
@@ -107,7 +124,7 @@ func _draw():
 	if g.mode=="Loading":
 		box(0,0,1920,1080,BLACK)
 		emblem(888,440,1.1)
-		type("OPENING THE LINE",960,593,24,PAPER,MONO,.5)
+		type("WARMING UP" if g.spare.size()>0 else "OPENING THE LINE",960,593,24,PAPER,MONO,.5)
 		return
 	if g.mode=="Street":overlay(g)
 	elif g.mode=="Leaving":
@@ -122,6 +139,8 @@ func _draw():
 		var vram=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		box(1228,48,680,38,BLACK)
+		box(1400,87,508,37,BLACK)
+		type("FRAMES >33 MS   %d    /    FRAMES-723.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
 		type("%d PRIMITIVES    %d MiB RENDERER    %d × %d"%[prim,vram,get_viewport().size.x,get_viewport().size.y],1880,74,19,PAPER,MONO,1.)
 func page(g):
 	if g.mode in ["Terminal","Confirm"]:
@@ -178,8 +197,17 @@ func page(g):
 				if name=="Anti-aliasing":v=(["FXAA","TAA","MSAA 2X","FSR 2 QUALITY"][n] if g.weather.strong else ["OFF","OFF","MSAA 2X","OFF"][n])
 				if name=="Resolution":v=["DISPLAY","1920 x 1080","2560 x 1440","3840 x 2160"][n]
 				if name=="Graphics":v=["LOW","MEDIUM","HIGH","ULTRA","CINEMATIC"][n]
-				if name in ["Lightning","Camera sway","Fullscreen"]:v=["OFF","ON"][n]
-				option(name,name.to_upper(),120,283+52*i,744,47,"<   "+v+"   >")
+				if name in ["Lightning","Fullscreen"]:v=["OFF","ON"][n]
+				if name=="Camera sway":v=["ON","OFF"][n]
+				if name=="Intensity":v=str(n)+"%"
+				option(name,"REDUCE CAMERA SHAKE" if name=="Camera sway" else name.to_upper(),120,283+48*i,744,44,v if name=="Intensity" else "<   "+v+"   >")
+				if name=="Intensity":
+					var c=SLIDER.get_center()
+					var w=SLIDER.size.x*n*.01
+					box(SLIDER.position.x,c.y-2,SLIDER.size.x,4,Color("58616b"))
+					box(SLIDER.position.x,c.y-2,w,4,PAPER)
+					draw_circle(Vector2(SLIDER.position.x+w,c.y),8,BLACK)
+					draw_circle(Vector2(SLIDER.position.x+w,c.y),5,SUN)
 				i+=1
 			option("Back","BACK",120,912,744)
 			option("Controls","KEYBOARD AND MOUSE",1013,326,739)
@@ -192,7 +220,8 @@ func page(g):
 			var high=g.weather.strong and g.files.opts.Graphics>0
 			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
 			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SSIL   /   SDFGI" if g.files.opts.Graphics>=3 else ""),1013,727,22,SUN)
-			type("Select left or right to adjust values.",1013,831,22,GRAY)
+			type("Intensity controls the ankle ambush.",1013,798,22,GRAY)
+			type("Set it to 0 to disable the trap.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)
 			type("AKM  BURNER    /    SHOTGUN  dreamyX    /    CC BY 4.0",1013,955,17,GRAY)
 			type("ZOMBIE  David Glynch   /   Sketchfab Standard",1013,984,17,GRAY)

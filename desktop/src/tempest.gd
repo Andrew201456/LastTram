@@ -132,7 +132,7 @@ func setup(cam):
 	drops.visibility_aabb=AABB(Vector3(-16,-24,-16),Vector3(35,30,35))
 	drops.fixed_fps=0
 	drops.lifetime=.89
-	drops.amount=1950
+	drops.amount=4100
 	rainfall.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	rainfall.emission_box_extents=Vector3(12,2.1,12)
 	rainfall.direction=Vector3(.21,-1.,-.06)
@@ -151,7 +151,7 @@ func setup(cam):
 	drops.material_override=rain
 	add_child(streaks)
 	streaks.lifetime=.32
-	streaks.amount=190
+	streaks.amount=274
 	streaks.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
 	streaks.emission_box_extents=Vector3(3.8,2.9,3.8)
 	streaks.gravity=Vector3.ZERO
@@ -192,11 +192,10 @@ func quality(n):
 		world.ssil_radius=2.65
 		world.ssil_intensity=1.35
 		world.sdfgi_cascades=4
-		world.sdfgi_min_cell_size=.32
 		world.sdfgi_energy=.82
 		world.sdfgi_use_occlusion=true
-		world.sdfgi_enabled=n>=3
 		world.sdfgi_min_cell_size=.22 if n==4 else .32
+		world.sdfgi_enabled=n>=3
 		world.volumetric_fog_length=76. if n==4 else 60.
 		world.ssr_max_steps=72 if n==4 else (42 if n>=2 else 24)
 	else:
@@ -208,12 +207,13 @@ func quality(n):
 	moon.directional_shadow_split_1=.095
 	moon.directional_shadow_split_2=.26
 	moon.directional_shadow_split_3=.54
-	streaks.amount=[16,115,187,226,274][n]
+	var desired=[16,115,187,226,274][n]
+	if streaks.amount!=desired:streaks.amount=desired
 	streaks.emitting=n>=1
 	moon.directional_shadow_max_distance=[16,24,33,46,60][n]
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
-	drops.amount=[870,1700,2600,3200,4100][n]
+	drops.amount_ratio=[.212,.415,.634,.781,1.][n]
 	world.fog_density=.0053 if n>=1 and strong else .013
 func update(dt,cam,reduce):
 	time+=dt

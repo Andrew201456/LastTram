@@ -129,7 +129,7 @@ func quality(n,forward):
 	pools.quality(n)
 	for lamp in searchlights:
 		lamp.get_node("Shaft").visible=!forward or n==0
-		lamp.shadow_enabled=forward and n>=3
+		lamp.shadow_enabled=forward and n>=3 and lamp==searchlights[0]
 		lamp.distance_fade_shadow=16.
 		lamp.shadow_blur=1.7
 		lamp.light_volumetric_fog_energy=4.18
@@ -137,7 +137,7 @@ func quality(n,forward):
 	for plume in pillars:plume.visible=forward and n>=2
 	for i in fires.size():
 		var lamp=fires[i]
-		lamp.shadow_enabled=forward and n>=2 and i%2==1
+		lamp.shadow_enabled=forward and n>=2 and i%2==1 and i<[0,0,4,6,8][n]
 		lamp.shadow_blur=1.6
 		lamp.distance_fade_shadow=10.
 func area(p,s,filled):

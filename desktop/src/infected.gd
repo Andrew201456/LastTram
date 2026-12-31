@@ -144,7 +144,77 @@ var stuck=0.
 var checkpoint=Vector3.ZERO
 var dying_side=1.
 var count_hit=0
+var standby
+var intact
+var initial_cast
+func park():
+	physics_pose()
+	if physics:
+		physics.recycle()
+		physics=null
+	corpse=null
+	visible=false
+	collision_mask=0
+	collision_layer=0
+	regions.disable()
+	upper.graph.active=false
+	if sections.detached:
+		body.mesh=intact
+		for item in sections.panels:
+			if item!=body:item.queue_free()
+		for item in sections.caps:item.queue_free()
+		sections=preload("res://src/sections.gd").new()
+	for mesh in actor.skeleton.find_children("*","MeshInstance3D",true,false):
+		if mesh.is_queued_for_deletion():continue
+		mesh.transparency=0.
+		mesh.visible=true
+	body.cast_shadow=initial_cast
+	for i in wounds.size():body.set_instance_shader_parameter("trauma"+str(i),Vector4.ZERO)
+	wounds.clear()
 func spawn(world,p,n,rush):
+	if body:
+		visible=true
+		footing.visible=true
+		upper.graph.active=true
+		upper.blend=0.
+		for a in regions.areas:a.collision_layer=8
+		velocity=Vector3.ZERO
+		hp=85
+		strength=12
+		stuck=0.
+		swing=0.
+		recoil_push=Vector3.ZERO
+		status="Roam"
+		alerted=false
+		visible_now=false
+		cooldown=.44
+		hitstop=0.
+		landed=false
+		death=0.
+		death_style=0
+		wounds.clear()
+		gait=0.
+		stagger=0.
+		injured=-1
+		crawl=0.
+		hit_joint=2
+		vector=Vector3.ZERO
+		hit_position=Vector3.ZERO
+		damage_power=1.
+		impact_timer=0.
+		memory=0.
+		breathing=0.
+		step_offset=0.
+		count_hit=0
+		voice=0.
+		trail.clear()
+		settled_pose=false
+		on_screen_pose=false
+		bones.transform=rig_rest
+		bones.reset_bone_poses()
+		capture.locks=[null,null]
+		capture.run=0.
+	sample=(n%6)*.014
 	game=world
 	serial=n
 	serial_kind=n%8
@@ -170,36 +240,41 @@ func spawn(world,p,n,rush):
 		alerted=true
 	collision_layer=2
 	collision_mask=7
-	var hitbox=CollisionShape3D.new()
-	hitbox.shape=CapsuleShape3D.new()
-	hitbox.shape.height=1.846
-	hitbox.shape.radius=.327
-	hitbox.position.y=.927
-	add_child(hitbox)
-	add_child(bones)
-	for i in NAMES.size():
-		bones.add_bone(NAMES[i])
-		var offset=POS[i]
-		if i>0:
-			bones.set_bone_parent(i,PARENTS[i])
-			offset-=POS[PARENTS[i]]
-		bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
-	bones.reset_bone_poses()
-	body=actor.attach(bones)
-	sections.prepare(body)
-	footing=MeshInstance3D.new()
-	footing.mesh=PlaneMesh.new()
-	footing.mesh.size=Vector2(1.05,.87)
-	footing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	footing.position.y=.033
-	footing.material_override=ShaderMaterial.new()
-	footing.material_override.shader=preload("res://fx/grounding.gdshader")
-	add_child(footing)
+	if !body:
+		var hitbox=CollisionShape3D.new()
+		hitbox.shape=CapsuleShape3D.new()
+		hitbox.shape.height=1.846
+		hitbox.shape.radius=.327
+		hitbox.position.y=.927
+		add_child(hitbox)
+		add_child(bones)
+		for i in NAMES.size():
+			bones.add_bone(NAMES[i])
+			var offset=POS[i]
+			if i>0:
+				bones.set_bone_parent(i,PARENTS[i])
+				offset-=POS[PARENTS[i]]
+			bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
+		bones.reset_bone_poses()
+		body=actor.attach(bones)
+		sections.prepare(body)
+		footing=MeshInstance3D.new()
+		footing.mesh=PlaneMesh.new()
+		footing.mesh.size=Vector2(1.05,.87)
+		footing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		footing.position.y=.033
+		footing.material_override=ShaderMaterial.new()
+		footing.material_override.shader=preload("res://fx/grounding.gdshader")
+		add_child(footing)
+		intact=body.mesh
+		initial_cast=body.cast_shadow
+		upper.setup(self)
+		regions.setup(self)
+		standby=preload("res://src/active_fall.gd").new()
+		standby.setup(self)
 	rotation.y=atan2(game.hero.position.x-p.x,game.hero.position.z-p.z)
 	dying_side=1. if n%2 else -1.
 	quirk=fposmod(n*.61803399+.16,1.)
-	upper.setup(self)
-	regions.setup(self)
 	pose(.0,0.)
 	actor.sync()
 	reset_motion()
@@ -248,11 +323,11 @@ func struck(harm,head):
 	var factor=2.45 if head else (1.22 if hit_joint==3 else (.74 if hit_joint>=13 else (.79 if hit_joint>=5 else 1.)))
 	hp-=harm*factor
 	if !physics:
-		physics=preload("res://src/active_fall.gd").new()
-		physics.setup(self)
+		physics=standby
 	damage_power=clampf(harm/35.,.64,1.35)*(1.32 if game.arms.slot==2 else 1.)
 	if hp<=0:
 		corpse=physics
+		game.perf.event("death")
 		death_style=game.effects.register(self)
 		dying_side=1. if death_style in [0,2] else -1.
 	physics.impulse(self,hp<=0)
@@ -344,7 +419,7 @@ func step_game(dt):
 	memory-=dt
 	cooldown-=dt
 	stagger=maxf(0.,stagger-dt)
-	if sample<=0:
+	if sample<=0 and game.can_plan():
 		sample=.16+.03*(serial%5)
 		var view=(dist<4.2 or alerted or status=="Hunt" or global_basis.z.dot(diff.normalized())>-.15)
 		var sight=23. if game.beam.visible or alerted else (8. if game.low else 15.)

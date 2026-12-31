@@ -7,6 +7,7 @@ var mirror:Camera3D
 var wet=ShaderMaterial.new()
 var wait=0.
 var level=0
+var initialized=false
 var previous=Transform3D.IDENTITY
 var zoom=0.
 var environment=Environment.new()
@@ -40,6 +41,8 @@ func prepare(street,eye):
 	mirror.current=true
 	wet.set_shader_parameter("reflection",buffer.get_texture())
 func quality(n):
+	if level==n and initialized:return
+	initialized=true
 	level=n
 	wet.set_shader_parameter("detailed",n>=1)
 	wet.set_shader_parameter("reflecting",false)

@@ -47,7 +47,9 @@ func setup(z):
 		links.append(b)
 		point.append(Vector3.ZERO)
 	simulator.physical_bones_stop_simulation()
+	driver.process_mode=Node.PROCESS_MODE_DISABLED
 func prime(z):
+	driver.process_mode=Node.PROCESS_MODE_INHERIT
 	if simulator.is_simulating_physics():simulator.physical_bones_stop_simulation()
 	for i in 19:driver.set_bone_pose(i,z.bones.get_bone_pose(i))
 	driver.force_update_all_bone_transforms()
@@ -82,6 +84,7 @@ func partial(z,dt):
 	timer+=dt
 	if timer>=.285:
 		simulator.physical_bones_stop_simulation()
+		driver.process_mode=Node.PROCESS_MODE_DISABLED
 		selected=-1
 		return
 	var f=smoothstep(.0,.046,timer)*(1.-smoothstep(.091,.285,timer))
@@ -129,12 +132,23 @@ func step(dt,z):
 	if timer>3.1:
 		sleeping=true
 		simulator.physical_bones_stop_simulation()
-		driver.queue_free()
+		driver.process_mode=Node.PROCESS_MODE_DISABLED
 func retire():
 	if sleeping:return
 	sleeping=true
 	simulator.physical_bones_stop_simulation()
-	if is_instance_valid(driver):driver.queue_free()
+	driver.process_mode=Node.PROCESS_MODE_DISABLED
+func recycle():
+	driver.process_mode=Node.PROCESS_MODE_DISABLED
+	simulator.physical_bones_stop_simulation()
+	sleeping=false
+	selected=-1
+	timer=0.
+	sound=false
+	paused=false
+	velocities.clear()
+	fallback=null
+	previous.clear()
 func pause(on,z):
 	if sleeping or paused==on or !is_instance_valid(driver):return
 	paused=on

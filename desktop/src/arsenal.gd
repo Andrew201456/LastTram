@@ -312,6 +312,7 @@ func shoot():
 		reload()
 		cooldown=.24
 		return
+	game.perf.event("shot")
 	loaded[slot]-=1
 	idle=0.
 	game.mix.fire(slot==SG,game.wind_mix<.5)
