@@ -54,3 +54,20 @@ static func sample(t):
 	var f=clampf(t*30.,0.,45.)
 	var j=mini(44,int(f))
 	return KEYS[j].interpolate_with(KEYS[j+1],f-j)
+
+# Take 001 has a bare weapon pivot. Our shoulders share the viewmodel
+# transform, so keep the upper sleeve ends below the camera on the upswing.
+static func for_grip(t,pistol):
+	var delta=sample(t)
+	var q=delta.basis.get_rotation_quaternion()
+	if absf(q.x)>.00001:
+		var extension=1.-smoothstep(-.17,.04,delta.origin.z)
+		delta.basis=Basis(Quaternion.IDENTITY.slerp(q,.41-.14*extension))
+		delta.origin.y*=.54-.37*extension
+		delta.origin.x*=.57
+		if !pistol:
+			delta.origin.z=maxf(-.038,delta.origin.z)
+			delta.origin.y-=absf(q.x)*lerpf(.164,.079,extension)
+	else:
+		delta.origin.y+=.117*absf(q.y)
+	return delta

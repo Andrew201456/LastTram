@@ -98,3 +98,7 @@ Two checksummed blocks of the carbine are downloaded once at startup and cached 
 Zombies now have two soft contact shadows following their animated feet in both title and gameplay. Intensity controls the new positional horror cues and stress responses. Lightning also gates the brief flashlight dip. The Weapons bus is 3.5 dB louder and its limiter ceiling is -2 dB.
 
 For a headless field test, use an isolated profile with cached blocks or the full local project. Run qa/field77.gd with -- qa. For a packed run set PATCH to the absolute path of the signed PCK and load the base executable with --main-pack. Use qa/offline77.gd in an isolated profile with one missing block. The qa flag disables external asset requests. qa/visual77.gd writes gameplay captures to SHOTS (include a trailing slash). qa/reel77.gd is a 24 FPS controlled gameplay recording for --write-movie.
+
+## 7.2.7 • Shoulder framing
+
+The source track remains intact. A per-grip correction reduces pitch and vertical travel during the second strike so the cut ends of first-person sleeves stay outside the lens. The cross-body hit is raised slightly. Timing, both strike traces, reach, damage and voice cues stay unchanged.

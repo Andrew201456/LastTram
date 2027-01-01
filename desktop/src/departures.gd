@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=726
+const PANEL_REVISION=727
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -134,13 +134,13 @@ func _draw():
 	else:page(g)
 	if g.report:
 		box(1028,4,880,43,BLACK)
-		type("V "+(g.delivery.running if g.delivery else "7.2.6"),1052,34,21,PAPER)
+		type("V "+(g.delivery.running if g.delivery else "7.2.7"),1052,34,21,PAPER)
 		type("%d FPS    %d DRAWS    %d ACTIVE    %s"%[Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),g.siege.alive,RenderingServer.get_current_rendering_method().to_upper()],1880,34,21,SUN,MONO,1.)
 		var vram=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		box(1228,48,680,38,BLACK)
 		box(1400,87,508,37,BLACK)
-		type("FRAMES >33 MS   %d    /    FRAMES-726.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
+		type("FRAMES >33 MS   %d    /    FRAMES-727.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
 		type("%d PRIMITIVES    %d MiB RENDERER    %d × %d"%[prim,vram,get_viewport().size.x,get_viewport().size.y],1880,74,19,PAPER,MONO,1.)
 const AMBER=Color("ffb455")
 func entry(id,caption,y):
@@ -191,7 +191,7 @@ func page(g):
 		var minutes=46+floori(ticks/60.)
 		type("CAM 07  /  %02d:%02d:%02d"%[(21+floori(minutes/60.))%24,minutes%60,ticks%60],1552,117,21,PAPER)
 		shadowed=true
-		type("V "+(g.delivery.running if g.delivery else "7.2.6"),1818,1016,21,PAPER,MONO,1.)
+		type("V "+(g.delivery.running if g.delivery else "7.2.7"),1818,1016,21,PAPER,MONO,1.)
 		shadowed=false
 		return
 	box(0,0,1920,1080,Color("090d12eb"))

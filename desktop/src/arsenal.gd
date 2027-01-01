@@ -543,7 +543,7 @@ func update(dt,walk,run):
 	rotation+=Vector3(follow.y,follow.x*.93,roll*steady)+angles
 	if striking:
 		# The weapon and native hand rig share the captured trajectory.
-		var delta=Strike.sample(Strike.DURATION-kick)
+		var delta=Strike.for_grip(Strike.DURATION-kick,slot==PISTOL)
 		position+=delta.origin
 		basis=delta.basis*basis
 
