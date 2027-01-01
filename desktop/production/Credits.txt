@@ -28,3 +28,21 @@ oscar.glb 6bde78581ff38543bfbc363b9ba392efae67bff21503469623655d90aadc8adf
 
 Both original GLBs included without changes. Last Tram adds runtime retargeting
 across the cast, pacing, additive reactions, damage states and in-game lighting.
+
+fps animated carbine by DJMaesen (https://sketchfab.com/bumstrum)
+https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Original GLB, runtime placement and animation timing in Last Tram.
+Source SHA-256 c2c946ad48f65bedb8a6c2a055b658788c492d6dd238ccdae990ef83a4b7e61c
+
+Mark 23  Animated (Free) by BarcodeGames (https://sketchfab.com/barcodegames)
+https://sketchfab.com/3d-models/mark-23-animated-free-7abebe340aca4f46b36368417b3ca920
+SKETCHFAB Standard (https://sketchfab.com/licenses)
+Original GLB, runtime placement and animation timing in Last Tram.
+Source SHA-256 12ca9d37eb7044be77076df250728edaf731d121caed16c6f9c47969a7ccfa9f
+
+FPS Melee Animation by Javelin-Yu (https://sketchfab.com/Javelin-Yu)
+https://sketchfab.com/3d-models/fps-melee-animation-16263e12adb7436db715e2fdb7db8314
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Weapon track sampled and retargeted to each equipped weapon.
+Source SHA-256 3a4e718f73761aa8f80c0f683917c57078fe9ccfe7a8aa1b675cc39259d8a5fa

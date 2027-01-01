@@ -62,6 +62,7 @@ var positional=[]
 var attached={}
 var storm=AudioStreamPlayer.new()
 var stage=[]
+var dread=preload("res://src/dread.gd").new()
 var spray=[]
 var ambient=[]
 var edge=ColorRect.new()
@@ -81,6 +82,8 @@ var tinnitus=0.
 var storm_bus
 var hit_dir=Vector2.ZERO
 var ricochet_gate=0.
+const FieldContent=preload("res://src/field_content.gd")
+var fetching_carbine=false
 func _ready():
 	get_tree().auto_accept_quit=false
 	perf.begin(get_tree())
@@ -100,7 +103,10 @@ func _ready():
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if quitting:return
-	initialize()
+	fetching_carbine=true
+	await FieldContent.prepare(self)
+	fetching_carbine=false
+	if !quitting:initialize()
 func initialize():
 	add_child(hero)
 	hero.collision_layer=4
@@ -162,6 +168,7 @@ func soundscape():
 	AudioServer.add_bus_effect(0,master)
 	add_child(mix)
 	mix.setup(sfx)
+	sfx.effort=preload("res://fx/effort.wav")
 	sfx.fracture=preload("res://fx/vm_fracture.wav")
 	for i in 28:
 		var s=AudioStreamPlayer.new()
@@ -375,7 +382,7 @@ func warm():
 		var other_b=borrow(Vector3(1.,0.,10.),0,true)
 		var original=arms.slot
 		arms.update(.016,Vector2.ZERO,false)
-		for slot in [0,2]:
+		for slot in arms.slot_count():
 			arms.slot=slot
 			arms.select_rig()
 			arms.animate(0.)
@@ -393,6 +400,7 @@ func warm():
 		arms.visible=false
 		await get_tree().process_frame
 func clean():
+	dread.reset(self)
 	trap.clear(self)
 	effects.reset()
 	for e in crowd+stage:
@@ -443,6 +451,7 @@ func procession(z,i,dt):
 	z.rotation.y=lerp_angle(z.rotation.y,clampf(-side*.26*base/maxf(.75,d),-.31,.31),1.-exp(-dt*7.)) if !recycled else -.09*side
 	z.pose(dt,speed if recycled else step.length()/dt)
 	z.actor.sync()
+	z.ground_contact()
 	if recycled:z.reset_motion()
 func spawn(p,rush,n=-1):
 	perf.event("spawn")
@@ -488,8 +497,8 @@ func start(resume=false):
 	hero.velocity=Vector3.ZERO
 	arms.visible=true
 	arms.slot=arms.SG
-	arms.loaded=[30,14,6]
-	arms.pockets=[120,42,36]
+	arms.loaded=[30,14,6,30]
+	arms.pockets=[120,42,36,90]
 	beam.visible=false
 	street.car.position.z=-64.
 	if resume and files.valid(self,snapshot):
@@ -502,10 +511,11 @@ func start(resume=false):
 		charge=a[6]
 		beam.visible=bool(a[7])
 		var w=snapshot.weapon
-		arms.slot=int(w[0])
+		arms.slot=int(w[0]) if int(w[0])<arms.slot_count() else 0
+		var rifle=snapshot.get("carbine",[30,90])
 		var tube=snapshot.get("shotgun",[6,36])
-		arms.loaded=[int(w[1]),int(w[2]),int(tube[0])]
-		arms.pockets=[int(w[3]),int(w[4]),int(tube[1])]
+		arms.loaded=[int(w[1]),int(w[2]),int(tube[0]),int(rifle[0])]
+		arms.pockets=[int(w[3]),int(w[4]),int(tube[1]),int(rifle[1])]
 		var q=snapshot.mission
 		remaining=q[0]
 		wave=int(q[1])
@@ -671,7 +681,8 @@ func use(id):
 		arms.pockets[0]=mini(999,arms.pockets[0]+60)
 		arms.pockets[1]=mini(999,arms.pockets[1]+18)
 		arms.pockets[2]=mini(999,arms.pockets[2]+10)
-		message("Auto   +60      Semi   +18")
+		arms.pockets[3]=mini(999,arms.pockets[3]+60)
+		message("AKM +60   Mark 23 +18   Shotgun +10   Carbine +60")
 	elif id in ["west","east"]:
 		message("Traction fuse secured. Check the evacuation map.")
 		play("voice2",-8,.76)
@@ -683,6 +694,7 @@ func use(id):
 		arms.pockets[0]=mini(999,arms.pockets[0]+105)
 		arms.pockets[1]=mini(999,arms.pockets[1]+42)
 		arms.pockets[2]=mini(999,arms.pockets[2]+18)
+		arms.pockets[3]=mini(999,arms.pockets[3]+90)
 		bandages=mini(30,bandages+1)
 		play("clang",-4)
 		message("Starter engaged. Hold out until the bell rings.")
@@ -690,6 +702,7 @@ func use(id):
 	if !street.points[id].supply:save()
 func assault(dt):
 	siege.tick(dt)
+	dread.tick(self,dt)
 	if remaining>0:
 		remaining=maxf(0.,remaining-dt)
 		if remaining<=0:
@@ -745,7 +758,7 @@ func _input(e):
 	if action!=null:actions.append(action)
 	if code in [-4,-5]:
 		keys.erase(code)
-		if action==null:arms.switch_to(posmod(arms.slot+(1 if code==-5 else -1),arms.GUNS.size()))
+		if action==null:arms.switch_to(posmod(arms.slot+(1 if code==-5 else -1),arms.slot_count()))
 func command(id):
 	match id:
 		"Fire":arms.shoot()
@@ -755,6 +768,7 @@ func command(id):
 		"Rifle":arms.switch_to(0)
 		"Pistol":arms.switch_to(1)
 		"Shotgun":arms.switch_to(arms.SG)
+		"Carbine":arms.switch_to(arms.CARBINE)
 		"Strike":
 			if trap.holding():trap.kick(self)
 			else:arms.melee()
@@ -879,7 +893,7 @@ func _physics_process(dt):
 		command(cmd)
 		if mode!="Street":return
 	actions.clear()
-	if arms.slot==0 and held("Fire"):arms.shoot()
+	if arms.slot in [0,arms.CARBINE] and held("Fire"):arms.shoot()
 	assault(dt)
 	street.tick(dt,done)
 	trap.tick(self,dt)
@@ -935,6 +949,7 @@ func _process(dt):
 		if trap.z and trap.phase!=trap.DORMANT:trap.z.present(alpha)
 	if weather.update(dt,eye,!files.opts.Lightning):play("thunder",-7,randf_range(.86,1.06))
 	if !stage.is_empty() and mode in ["Terminal","Confirm"]:
+		dread.menu(self,dt)
 		street.tick(dt,[])
 		eye.rotation=Vector3(-.085+.005*sin(age*.71),-.012*sin(age*.47),0.)
 		for i in stage.size():

@@ -4,9 +4,9 @@ LastTram-Shotgun.exe is the standalone 7.2.0 build. Its SHA-256 is 8cd36ec45ecc9
 
 ## Controls
 
-A new run starts with the shotgun. Press 3 to equip it on a resumed run. Fire once per click. R tops up the six-round tube one shell at a time. Left click during reload finishes the current insertion and returns to a firing grip. Click again to fire. From empty, the gun also cycles the pump. The wheel cycles all three slots.
+A new run starts with the shotgun. Press 3 to equip it on a resumed run. Fire once per click. R tops up the six-round tube one shell at a time. Left click during reload finishes the current insertion and returns to a firing grip. Click again to fire. From empty, the gun also cycles the pump. The wheel cycles all available slots.
 
-Use 1 for the AKM automatic profile and 2 for the secondary magazine and semi-automatic profile. Hold right mouse to aim, left mouse to shoot, R to reload and I to inspect. Switching is locked during magazine transfer. F8 shows renderer statistics.
+Use 1 for AKM Auto, 2 for the Mark 23 and 4 for the scoped Carbine. Hold right mouse to aim, left mouse to shoot, R to reload and I to inspect. Switching is locked during magazine transfer. F8 shows renderer statistics.
 
 ## Assets and playback
 
@@ -88,3 +88,13 @@ Gameplay removes the internal 120 FPS cap. Menu screens use a 90 FPS ceiling. Th
 Tune recoil, pump motion and magazine seating through Handling.tres. Shotgun impact sounds are grouped per material with individual marks and hit areas. The weapon mix adds room response before limiting. The muzzle shader includes alpha coverage for the transparent viewmodel target. Existing production models and captured clips are unchanged.
 
 Run qa/profile76.gd with -- qa in a clean profile. Set PATCH to an absolute update path when using --main-pack with the base Windows executable. LONG=1 adds a full menu loop and the spark pool test. The benchmark reports CPU microseconds for scripted poses and their presentation, excluding rasterization. qa/menu76.gd writes staged in-engine captures to an existing SHOTS directory with a trailing slash. The script advances animation between frames to show the approach, firing and both reloads.
+
+## 7.2.6 • Scoped carbine and Mark 23
+
+Keys 1, 2, 3 and 4 select AKM Auto, Mark 23, shotgun and scoped Carbine. V now uses the relative weapon track of Take 001 from Javelin-Yu's FPS Melee Animation. The active rig moves with the weapon. Contacts at frames 10 and 28 trace separately. The effort voice and impact effects are separate. The original AKM automatic and shotgun rigs remain available. A pre-7.2.6 secondary magazine is carried over to the pistol.
+
+Two checksummed blocks of the carbine are downloaded once at startup and cached in user://field/. Each block and the full model must verify against SHA-256 values pinned inside the signed update. The asset is parsed in memory as GLB. No additional code is downloaded from the asset channel. If offline before the first successful sync, the other three weapons work and startup retries missing blocks on the next launch. Keep both content-addressed blocks in updates/desktop72/assets/. The Mark 23 is embedded in the update. For a development checkout use the original GLBs listed in desktop/production/Credits.txt under their import filenames. Keep the original melee source with the authoring files. Its weapon transforms are baked in melee_motion.gd.
+
+Zombies now have two soft contact shadows following their animated feet in both title and gameplay. Intensity controls the new positional horror cues and stress responses. Lightning also gates the brief flashlight dip. The Weapons bus is 3.5 dB louder and its limiter ceiling is -2 dB.
+
+For a headless field test, use an isolated profile with cached blocks or the full local project. Run qa/field77.gd with -- qa. For a packed run set PATCH to the absolute path of the signed PCK and load the base executable with --main-pack. Use qa/offline77.gd in an isolated profile with one missing block. The qa flag disables external asset requests. qa/visual77.gd writes gameplay captures to SHOTS (include a trailing slash). qa/reel77.gd is a 24 FPS controlled gameplay recording for --write-movie.

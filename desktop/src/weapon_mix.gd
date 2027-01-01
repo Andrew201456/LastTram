@@ -1,6 +1,6 @@
 extends Node
-@export_range(-24.,0.) var bus_db=-4.
-@export_range(-12.,-1.) var ceiling=-2.5
+@export_range(-24.,0.) var bus_db=-.5
+@export_range(-12.,-1.) var ceiling=-2.
 @export_range(1,12) var polyphony=6
 @export var pitch_ratio=1.038
 @export var variation_db=.85
@@ -41,13 +41,13 @@ func setup(_sfx):
 		p.stream=rng
 		add_child(p)
 		voices[id]=p
-func fire(heavy,inside):
+func fire(heavy,inside,slot=0):
 	reflections.predelay_msec=19. if inside else 68.
 	reflections.room_size=.43 if inside else .78
 	reflections.wet=interior_wet if inside else outdoor_wet
 	for id in voices:
 		var p=voices[id]
-		p.pitch_scale=(.82 if heavy else 1.) if id!="bolt" else 1.
+		p.pitch_scale=[1.,1.16,.82,1.065][2 if heavy else slot] if id!="bolt" else 1.
 		match id:
 			"crack":p.volume_db=crack_db
 			"thump":p.volume_db=thump_db+(2. if heavy else 0.)

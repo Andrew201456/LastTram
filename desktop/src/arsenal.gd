@@ -2,8 +2,17 @@ extends Node3D
 const Form=preload("res://src/foundry.gd")
 const GUNS=[
 	{"model":"AKM","capacity":30,"cadence":.099,"reload":1.89,"damage":35,"cone":.013,"lift":.042,"sound":"shot","length":.765},
-	{"model":"AKM","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219},
-	{"model":"SHOTGUN","capacity":6,"cadence":.87,"damage":19,"cone":.058,"lift":.071,"sound":"shot","length":.83}]
+	{"model":"MARK 23","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219},
+	{"model":"SHOTGUN","capacity":6,"cadence":.87,"damage":19,"cone":.058,"lift":.071,"sound":"shot","length":.83},
+	{"model":"CARBINE","capacity":30,"cadence":.093,"reload":2.,"damage":32,"cone":.010,"lift":.037,"sound":"shot","length":.87}]
+const CARBINE=3
+const PISTOL=1
+const Field=preload("res://src/field_rig.gd")
+const Strike=preload("res://src/melee_motion.gd")
+var sidearm=Field.new()
+var carbine=Field.new()
+var cues=[]
+var blows=0
 const SG=2
 @export var tune:Resource=preload("res://Handling.tres")
 var spring_pos=Vector3.ZERO
@@ -37,8 +46,8 @@ var muzzle=OmniLight3D.new()
 var flare
 var game
 var slot=0
-var loaded=[30,14,6]
-var pockets=[120,42,36]
+var loaded=[30,14,6,30]
+var pockets=[120,42,36,90]
 var timer=0.
 var exchange=0.
 var cooldown=0.
@@ -76,6 +85,9 @@ var drag=Vector2.ZERO
 var roll=0.
 
 var trace=RayCast3D.new()
+const Content=preload("res://src/field_content.gd")
+func slot_count():
+	return 4 if Content.available() else 3
 func mount(world):
 	trace.enabled=false
 	trace.collide_with_areas=true
@@ -98,6 +110,10 @@ func mount(world):
 		rig.visible=false
 	akm.gloves=preload("res://src/glove_driver.gd").new()
 	akm.gloves.setup(akm,shotgun)
+	for extra in [sidearm,carbine]:
+		add_child(extra)
+		if extra!=carbine or Content.available():extra.mount(extra==carbine,akm.brass)
+		extra.visible=false
 	var star=Form.new()
 	for i in 7:
 		var rot=Vector3(.38*sin(i*TAU/7),.38*cos(i*TAU/7),0)
@@ -164,16 +180,18 @@ func reset():
 	weight=0.
 	select_rig()
 func select_rig():
-	view=shotgun if slot==SG else akm
-	shotgun.visible=slot==SG
-	akm.visible=slot!=SG
-	if slot==SG:shotgun.reset()
-	else:akm.sample("Shoot",.0)
+	view=[akm,sidearm,shotgun,carbine][slot]
+	for rig in [akm,sidearm,shotgun,carbine]:rig.visible=rig==view
+	if slot==0:akm.sample("Shoot",.0)
+	else:view.reset()
 	want_reload=false
 	next_weapon=-1
 	shot_age=2.
 func switch_to(n):
-	if n<0 or n>=GUNS.size() or n==slot:return
+	if n==CARBINE and n>=slot_count():
+		game.message("Carbine offline. Restart online to finish installation.")
+		return
+	if kick>0. or n<0 or n>=GUNS.size() or n==slot:return
 	if slot==SG and (timer>0. or shot_age<shotgun.CYCLE):
 		next_weapon=n
 		stop_feed=true
@@ -187,7 +205,7 @@ func switch_to(n):
 	exchange=.32
 	game.play("toggle",-8)
 func examine():
-	if timer>0. or exchange>0.:return
+	if kick>0. or timer>0. or exchange>0.:return
 	if slot==SG and shot_age<shotgun.CYCLE:return
 	if slot==1 and (inspect>0. or game.held("Crouch")):
 		ammo_check=1.5
@@ -195,7 +213,7 @@ func examine():
 		game.play("detent",-11)
 	else:inspect=2.5
 func reload():
-	if timer>0 or pockets[slot]<1 or loaded[slot]==GUNS[slot].capacity or exchange>0:return
+	if kick>0. or timer>0 or pockets[slot]<1 or loaded[slot]==GUNS[slot].capacity or exchange>0:return
 	inspect=0.
 	ammo_check=.0
 	if slot==SG and shot_age<shotgun.CYCLE:
@@ -204,6 +222,14 @@ func reload():
 	empty=loaded[slot]==0
 	emergency=adrenaline>.58 or game.life<32
 	total_reload=2.19 if emergency else 2.5
+	cues=[[60./325.,"detent"],[95./325.,"cloth"],[173./325.,"cloth"],[279./325.,"detent"],[292./325.,"action"]]
+	if slot==PISTOL:
+		total_reload=2.51 if emergency else 2.93
+		cues=[[.13,"detent"],[.22,"cloth"],[.45,"cloth"],[72./112.,"detent"],[95./112.,"action"]]
+	elif slot==CARBINE:
+		total_reload=(2.166667 if empty else 1.70)*(.92 if emergency else 1.)
+		var span=2.166667 if empty else 1.7
+		cues=[[.46/span,"detent"],[.68/span,"cloth"],[.87/span,"cloth"],[1.20/span,"detent"],[(1.78 if empty else 1.5)/span,"action"]]
 	if slot==SG:
 		first=0.
 		feed_count=mini(pockets[slot],GUNS[slot].capacity-loaded[slot])
@@ -216,7 +242,7 @@ func reload():
 	timer=total_reload
 	clock_reload=0.
 	if slot==SG:game.play("cloth",-10.)
-	else:game.play("load",-13,1.89/total_reload)
+	elif slot==0:game.play("load",-13,1.89/total_reload)
 
 func feed_duration():
 	return (shotgun.REACH+shotgun.INSERT*feed_count+shotgun.RETURN+(shotgun.RACK if empty else 0.))*feed_scale
@@ -303,6 +329,7 @@ func danger(dt):
 	for z in game.crowd:
 		if z.hp>0 and z.position.distance_squared_to(game.hero.position)<17.:nearby+=1
 	var target=clampf(maxf((52.-game.life)/37.,(nearby-1)*.34),0.,1.)
+	if "dread" in game:target=maxf(target,game.dread.level)
 	adrenaline=move_toward(adrenaline,target,dt*(1.9 if target>adrenaline else .43))
 	pulse-=dt
 	breath-=dt
@@ -319,7 +346,7 @@ func shoot():
 		return
 	inspect=0.
 	ammo_check=.0
-	if cooldown>0 or timer>0 or exchange>0 or kick>.23:return
+	if cooldown>0 or timer>0 or exchange>0 or kick>0.:return
 	var w=GUNS[slot]
 	if loaded[slot]<=0:
 		game.play("detent",-8)
@@ -329,7 +356,7 @@ func shoot():
 	game.perf.event("shot")
 	loaded[slot]-=1
 	idle=0.
-	game.mix.fire(slot==SG,game.wind_mix<.5)
+	game.mix.fire(slot==SG,game.wind_mix<.5,slot)
 	rounds+=1
 	cooldown=w.cadence
 	var power=(tune.shotgun_scale if slot==SG else w.lift/.042)
@@ -380,12 +407,30 @@ func trace_shot(travel):
 	return {"collider":trace.get_collider(),"position":trace.get_collision_point(),"normal":trace.get_collision_normal()}
 func melee():
 	inspect=0.
-	if kick>0 or timer>0:return
-	kick=.54
-	shove=.52
-	var result=trace_shot(-game.eye.global_basis.z*2.21)
-	game.play("boot",-6,1.64)
-	if result:game.impact(result,54)
+	if kick>0 or timer>0 or exchange>0 or switch_pending>=0:return
+	if slot==SG and shot_age<shotgun.CYCLE:return
+	kick=Strike.DURATION
+	blows=0
+	ammo_check=.0
+	game.play("cloth",-9.,1.24)
+func strike_step(dt):
+	if kick<=0.:return
+	var before=(Strike.DURATION-kick)*30.
+	kick=maxf(0.,kick-dt)
+	var now=(Strike.DURATION-kick)*30.
+	for cue in [6.,10.,23.,28.]:
+		if before>=cue or now<cue:continue
+		if cue==6. or cue==23.:
+			game.play("effort",-5. if cue==23. else -9.,randf_range(.85,.96) if cue==23. else randf_range(1.02,1.12))
+			continue
+		blows+=1
+		shove=.34
+		var result=trace_shot(-game.eye.global_basis.z*2.21)
+		game.play("boot",-7. if result else -15.,randf_range(1.22,1.55))
+		if result:
+			game.impact(result,54)
+			camera_vel.x+=.6*game.files.opts["Camera sway"]
+		game.attract(4.)
 func update(dt,walk,run):
 	step=dt
 	danger(dt)
@@ -408,7 +453,7 @@ func update(dt,walk,run):
 	shot_age+=dt
 	cooldown-=dt
 	exchange=maxf(0.,exchange-dt)
-	kick=maxf(0.,kick-dt)
+	strike_step(dt)
 	flash-=dt
 	if flash>0.:muzzle.light_energy=flash_peak*lerpf(.18,1.,smoothstep(.0,.022,flash))
 	if slot!=SG and old_age<.055 and shot_age>=.055 and timer<=0.:
@@ -420,9 +465,9 @@ func update(dt,walk,run):
 	elif timer>0:
 		timer=maxf(0.,timer-dt)
 		var stage=1.-timer/total_reload
-		for cue in [[60./325.,"detent"],[95./325.,"cloth"],[173./325.,"cloth"],[279./325.,"detent"],[292./325.,"action"]]:
+		for cue in cues:
 			if clock_reload<cue[0] and stage>=cue[0]:game.play(cue[1],-9.,randf_range(.96,1.04))
-		if clock_reload<279./325. and stage>=279./325.:
+		if clock_reload<cues[3][0] and stage>=cues[3][0]:
 			spring_vel.y+=tune.seat_force*1.6
 			spin_vel.z+=tune.seat_force
 		clock_reload=stage
@@ -432,11 +477,11 @@ func update(dt,walk,run):
 			pockets[slot]-=n
 			loaded[slot]+=n
 			game.play("toggle",-10)
-	var bash=sin(PI*kick/.54)
+	var striking=kick>0.
 	var sight=game.held("Aim") and timer<=0 and exchange<=0 and kick<=0 and !run
 	ads=move_toward(ads,float(sight),dt*(1. if sight else 1.2)/maxf(.04,tune.ads_seconds))
 	weight=smoothstep(0.,1.,ads)
-	game.eye.fov=lerpf(float(game.files.opts.FOV)+game.sprint_blend*5.*game.files.opts["Camera sway"],tune.aim_zoom,weight)+tune.fov_kick*absf(punch.x)/.019
+	game.eye.fov=lerpf(float(game.files.opts.FOV)+game.sprint_blend*5.*game.files.opts["Camera sway"],(39. if slot==CARBINE else tune.aim_zoom),weight)+tune.fov_kick*absf(punch.x)/.019
 	if run or sight:
 		inspect=0.
 		ammo_check=0.
@@ -452,14 +497,20 @@ func update(dt,walk,run):
 	land=move_toward(land,0.,dt*.56)
 	drag=drag.lerp(sway,1.-exp(-dt*tune.sway_lag))
 	roll=lerpf(roll,clampf(drag.x*4.8+game.bank*tune.strafe_tilt,-.132,.132),1.-exp(-dt*13.))
-	hurry=move_toward(hurry,float(run and timer<=0 and cooldown<=0 and !game.held("Fire")),dt*5.5)
+	hurry=move_toward(hurry,float(run and !striking and timer<=0 and cooldown<=0 and !game.held("Fire")),dt*5.5)
 	var breathing=tune.breathing*sin(game.minutes*2.08)*(1.-weight)
 	var base=tune.carry+Vector3(walk.x*tune.bob_strength,walk.y*tune.bob_strength+breathing,0.)
 	base+=Vector3(0,-land*.49+.012*float(game.low),0.)
 	base+=Vector3(-.091,-.025+.021*sin(game.walk*2.),.018)*hurry
 	var aim_pos=tune.shotgun_aim if slot==SG else tune.rifle_aim
-	position=base.lerp(aim_pos,weight)+Vector3(0,0,-.18*bash)
-	rotation=Vector3((.014 if slot==SG else .002)*weight,.15*(1.-weight),bash*.67)+Vector3(-.19,.46,.39)*hurry
+	if slot==PISTOL:
+		base+=Vector3(-.035,-.003,-.04)
+		aim_pos=Vector3(.004,-.024,-.365)
+	elif slot==CARBINE:
+		base+=Vector3(.003,-.043,-.043)
+		aim_pos=Vector3(.0,-.0584,-.347)
+	position=base.lerp(aim_pos,weight)
+	rotation=Vector3((.014 if slot==SG else .002)*weight,.15*(1.-weight),0.)+Vector3(-.19,.46,.39)*hurry
 	if timer>0. and slot==SG:
 		var elapsed=(total_reload-timer)/feed_scale
 		var hold=smoothstep(0.,shotgun.REACH,elapsed)*(1.-smoothstep(0.,shotgun.RETURN,elapsed-shotgun.REACH-shotgun.INSERT*feed_count))
@@ -467,8 +518,8 @@ func update(dt,walk,run):
 		rotation+=tune.tube_angle*hold
 	elif timer>0.:
 		var carry=ramp(clock_reload,0.,.20,.69,1.)
-		position+=tune.reload_shift*carry
-		rotation+=tune.reload_angle*carry
+		position+=(Vector3(-.017,.046,.026) if view is Field else tune.reload_shift)*carry
+		rotation+=tune.reload_angle*(.23 if view is Field else 1.)*carry
 	rotation.x-=wall*.06*(1.-weight)+land*.93
 	rotation.z+=breathing*1.36+walk.x*.96
 	rotation.x+=walk.y*.57
@@ -490,6 +541,11 @@ func update(dt,walk,run):
 		angles+=spin_vel*h
 	position+=Vector3(follow.x,follow.y,0.)+spring_pos
 	rotation+=Vector3(follow.y,follow.x*.93,roll*steady)+angles
+	if striking:
+		# The weapon and native hand rig share the captured trajectory.
+		var delta=Strike.sample(Strike.DURATION-kick)
+		position+=delta.origin
+		basis=delta.basis*basis
 
 func camera_kick(dt):
 	var shake=Vector3(sin(game.minutes*127.),cos(game.minutes*151.),sin(game.minutes*97.))*vibration*tune.shake/maxf(.001,tune.shake_seconds)*game.files.opts["Camera sway"]
@@ -519,7 +575,8 @@ func undo_render():
 	if drawn:transform=current
 	drawn=false
 func animate(offset):
-	if slot==SG:
+	if view is Field:view.present(self,offset)
+	elif slot==SG:
 		shotgun.present(self,offset,clampf(get_process_delta_time(),0.,.05))
 	elif timer>0.:view.reload_at(clampf(clock_reload-offset/total_reload,0.,1.))
 	elif switch_pending>=0:view.sample("Hide",.625*clampf(1.-(switch_time+offset)/.128,0.,1.))

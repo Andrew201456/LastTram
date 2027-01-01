@@ -3,6 +3,7 @@ render_mode unshaded;
 uniform float timecode=0.;
 uniform float wet=0.;
 uniform float hurt=0.;
+uniform float dread=0.;
 uniform vec2 side;
 uniform sampler2D lens:hint_screen_texture,filter_linear,repeat_disable;
 float randf(vec2 p){return fract(sin(dot(p,vec2(54.65,79.18)))*4371.319);}
@@ -34,7 +35,7 @@ void fragment(){
  float ink=randf(floor(FRAGCOORD.xy*.83)+fract(timecode*24.))*.007;
  float dir=max(.0,dot(normalize(uv+.00001),side));
  float stress=hurt*smoothstep(.16,.67,edge)*(.37+dir*dir*.92);
- scene*=1.-vignette-.49*stress;
+ scene*=1.-vignette-dread*smoothstep(.19,.62,edge)*.31-.49*stress;
  scene+=vec3(.39,.021,.009)*stress+spec+ink-.0035;
  COLOR=vec4(scene,1.);
 }

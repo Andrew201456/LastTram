@@ -9,7 +9,9 @@ static func instance(id):
 	state.handle_binary_image=3 # embed as uncompressed
 	var path="res://production/"+id+".glb"
 	var bytes:PackedByteArray
-	if FileAccess.file_exists(path):
+	if id=="fps_animated_carbine" and !FileAccess.file_exists(path):
+		bytes=preload("res://src/field_content.gd").model
+	elif FileAccess.file_exists(path):
 		bytes=FileAccess.get_file_as_bytes(path)
 	else:
 		# Compressed solely for transport. The original GLB is restored before import.

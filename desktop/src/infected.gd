@@ -141,6 +141,7 @@ func present(alpha:float):
 	for i in next_pose.size():
 		bones.set_bone_pose(i,prev_pose[i].interpolate_with(next_pose[i],f))
 	actor.sync()
+	ground_contact()
 	if wounds:update_wounds()
 	on_screen_pose=true
 var alerted=false
@@ -284,9 +285,9 @@ func spawn(world,p,n,rush):
 		sections.prepare(body,model_id)
 		footing=MeshInstance3D.new()
 		footing.mesh=PlaneMesh.new()
-		footing.mesh.size=Vector2(1.05,.87)
+		footing.mesh.size=Vector2(2.,2.)
 		footing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		footing.position.y=.033
+		footing.position.y=.034
 		footing.material_override=ShaderMaterial.new()
 		footing.material_override.shader=preload("res://fx/grounding.gdshader")
 		add_child(footing)
@@ -305,8 +306,25 @@ func spawn(world,p,n,rush):
 	pose(.0,0.)
 	actor.sync()
 	actor.skeleton.force_update_all_bone_transforms()
+	ground_contact()
 	reset_motion()
 	visible=true
+func ground_contact():
+	if !footing.visible:return
+	# Interpolated ankle poses, including the offset of the visual driver.
+	var sole=[.096,.086,.108][model_id]
+	var sidewalk=absf(position.x)>8.88 and (position.z<-18. or position.z>=-6.)
+	footing.position.y=.09 if sidewalk else .034
+	for side in 2:
+		var foot=bones.transform*bones.get_bone_global_pose(15+side*3)
+		var heel=foot*Vector3(0.,-sole,-.045)
+		var toe=foot*Vector3(0.,-sole,.16)
+		var center=foot*Vector3(0.,-sole,0.)
+		var h=maxf(0.,minf(heel.y,toe.y))
+		var yaw=atan2(foot.basis.z.x,foot.basis.z.z)
+		var data=Vector4(center.x,center.z,yaw,h)
+		if sections.detached & (1<<(4+side)):data=Vector4(4.,4.,0.,1.)
+		footing.material_override.set_shader_parameter("left_sole" if side==0 else "right_sole",data)
 func turn(index,x,y=0.,z=0.):
 	bones.set_bone_pose_rotation(index,Quaternion.from_euler(Vector3(x,y,z)))
 func pose(dt,speed):

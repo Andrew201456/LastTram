@@ -1,7 +1,7 @@
 extends RefCounted
 const SAVE="user://survival07.json"
 const PREF="user://options.json"
-const BINDS={"Forward":KEY_W,"Reverse":KEY_S,"Strafe left":KEY_A,"Strafe right":KEY_D,"Sprint":KEY_SHIFT,"Crouch":KEY_CTRL,"Jump":KEY_SPACE,"Fire":-1,"Aim":-2,"Reload":KEY_R,"Rifle":KEY_1,"Pistol":KEY_2,"Strike":KEY_V,"Lamp":KEY_F,"Interact":KEY_E,"Bandage":KEY_H,"Map":KEY_M,"Inspect":KEY_I,"Shotgun":KEY_3}
+const BINDS={"Forward":KEY_W,"Reverse":KEY_S,"Strafe left":KEY_A,"Strafe right":KEY_D,"Sprint":KEY_SHIFT,"Crouch":KEY_CTRL,"Jump":KEY_SPACE,"Fire":-1,"Aim":-2,"Reload":KEY_R,"Rifle":KEY_1,"Pistol":KEY_2,"Strike":KEY_V,"Lamp":KEY_F,"Interact":KEY_E,"Bandage":KEY_H,"Map":KEY_M,"Inspect":KEY_I,"Shotgun":KEY_3,"Carbine":KEY_4}
 const RANGE={"Sensitivity":[1,12],"Audio":[0,10],"Graphics":[0,4],"Lamp power":[1,9],"Lightning":[0,1],"Camera sway":[0,1],"Fullscreen":[0,1],"FOV":[60,95],"Resolution":[0,3],"Lighting":[0,1],"Anti-aliasing":[0,3],"Gore":[0,2],"Intensity":[0,100]}
 var commands=BINDS.duplicate()
 var opts={"Sensitivity":5,"Audio":7,"Graphics":2,"Lamp power":5,"Lightning":1,"Camera sway":1,"Fullscreen":0 if OS.has_feature("web") else 1,"FOV":72,"Resolution":0,"Lighting":0,"Anti-aliasing":1,"Gore":1,"Intensity":65}
@@ -35,8 +35,8 @@ func preferences():
 		var changed={}
 		for key in commands:
 			var v=d.shortcuts.get(key)
-			if key=="Shotgun" and v==null:
-				for fallback in [KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_Q,KEY_T,KEY_Y,KEY_U,KEY_O,KEY_P,KEY_Z,KEY_X,KEY_C,KEY_B,KEY_N,KEY_G,KEY_J,KEY_K,KEY_L]:
+			if key in ["Shotgun","Carbine"] and v==null:
+				for fallback in [BINDS[key],KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_Q,KEY_T,KEY_Y,KEY_U,KEY_O,KEY_P,KEY_Z,KEY_X,KEY_C,KEY_B,KEY_N,KEY_G,KEY_J,KEY_K,KEY_L]:
 					if !changed.values().has(fallback):
 						v=fallback
 						break
@@ -54,7 +54,7 @@ func record(g):
 	var foes=[]
 	for e in g.crowd:
 		if e.hp>0:foes.append([e.position.x,e.position.z,e.serial,e.hp,int(e.alerted or e.status=="Hunt")])
-	return {"version":2,"ankle":g.trap.save(),"siege":[g.siege.pending,g.siege.rest,g.siege.delay,g.siege.title,g.siege.round_size],"player":[g.hero.position.x,g.hero.position.z,wrapf(g.yaw,-PI,PI),g.pitch,g.life,g.bandages,g.charge,int(g.beam.visible)],"weapon":[g.arms.slot,g.arms.loaded[0],g.arms.loaded[1],g.arms.pockets[0],g.arms.pockets[1]],"shotgun":[g.arms.loaded[2],g.arms.pockets[2]],"mission":[g.remaining,g.wave,g.kills,g.minutes,g.counter],"events":g.done.duplicate(),"injured":g.crowd.filter(func(z):return z.hp>0).map(func(z):return z.injured),"loss":g.crowd.filter(func(z):return z.hp>0).map(func(z):return z.sections.detached),"crowd":foes}
+	return {"version":2,"ankle":g.trap.save(),"siege":[g.siege.pending,g.siege.rest,g.siege.delay,g.siege.title,g.siege.round_size],"player":[g.hero.position.x,g.hero.position.z,wrapf(g.yaw,-PI,PI),g.pitch,g.life,g.bandages,g.charge,int(g.beam.visible)],"weapon":[g.arms.slot,g.arms.loaded[0],g.arms.loaded[1],g.arms.pockets[0],g.arms.pockets[1]],"carbine":[g.arms.loaded[3],g.arms.pockets[3]],"shotgun":[g.arms.loaded[2],g.arms.pockets[2]],"mission":[g.remaining,g.wave,g.kills,g.minutes,g.counter],"events":g.done.duplicate(),"injured":g.crowd.filter(func(z):return z.hp>0).map(func(z):return z.injured),"loss":g.crowd.filter(func(z):return z.hp>0).map(func(z):return z.sections.detached),"crowd":foes}
 func values(row,edges):
 	if !(row is Array) or row.size()!=edges.size():return false
 	for i in row.size():
@@ -64,8 +64,9 @@ func valid(g,d):
 	if !between(d.get("version"),2,2):return false
 	if !values(d.get("player"),[[-35,35],[-75,19],[-3.15,3.15],[-1.48,1.48],[1,100],[0,30],[0,100],[0,1]]):return false
 	if abs(d.player[0])>12.74 and abs(d.player[1]+12.)>6.:return false
+	if d.has("carbine") and !values(d.carbine,[[0,30],[0,999]]):return false
 	if d.has("shotgun") and !values(d.shotgun,[[0,6],[0,999]]):return false
-	if !values(d.get("weapon"),[[0,2 if d.has("shotgun") else 1],[0,30],[0,14],[0,999],[0,999]]):return false
+	if !values(d.get("weapon"),[[0,3 if d.has("carbine") else (2 if d.has("shotgun") else 1)],[0,30],[0,14],[0,999],[0,999]]):return false
 	if !values(d.get("mission"),[[0,48],[1,100000],[0,1e11],[0,1e11],[0,1e11]]):return false
 	if !(d.get("events") is Array and d.get("crowd") is Array) or d.crowd.size()>140:return false
 	if !values(d.get("siege"),[[0,300006],[0,9],[0,2],[0,3.2],[9,300006]]):return false
