@@ -1,5 +1,5 @@
 extends Control
-const PANEL_REVISION=727
+const PANEL_REVISION=728
 const HEAD=preload("res://fonts/BarlowCondensed_700Bold.ttf")
 const MONO=preload("res://fonts/DMMono_400Regular.ttf")
 const PAPER=Color("f4eee0")
@@ -124,7 +124,7 @@ func _draw():
 	if g.mode=="Loading":
 		box(0,0,1920,1080,BLACK)
 		emblem(888,440,1.1)
-		type("SYNCING CARBINE" if g.fetching_carbine else "WARMING UP" if g.spare.size()>0 else "OPENING THE LINE",960,593,24,PAPER,MONO,.5)
+		type(g.sync_text if g.sync_text!="" else "WARMING UP" if g.spare.size()>0 else "OPENING THE LINE",960,593,24,PAPER,MONO,.5)
 		return
 	if g.mode=="Street":overlay(g)
 	elif g.mode=="Leaving":
@@ -134,13 +134,16 @@ func _draw():
 	else:page(g)
 	if g.report:
 		box(1028,4,880,43,BLACK)
-		type("V "+(g.delivery.running if g.delivery else "7.2.7"),1052,34,21,PAPER)
+		type("V "+(g.delivery.running if g.delivery else "7.2.8"),1052,34,21,PAPER)
 		type("%d FPS    %d DRAWS    %d ACTIVE    %s"%[Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),g.siege.alive,RenderingServer.get_current_rendering_method().to_upper()],1880,34,21,SUN,MONO,1.)
 		var vram=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.
+		var perf=g.adaptive
+		box(1158,125,750,36,BLACK)
+		type("FRAME %.1f   RENDER CPU %.1f   GPU %s ms    WORLD %d%%"%[perf.frame,perf.cpu,"%.1f"%perf.gpu if perf.gpu>0 else "N/A",roundi(100.*g.get_viewport().scaling_3d_scale)],1880,150,18,PAPER,MONO,1.)
 		var prim=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		box(1228,48,680,38,BLACK)
 		box(1400,87,508,37,BLACK)
-		type("FRAMES >33 MS   %d    /    FRAMES-727.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
+		type("FRAMES >33 MS   %d    /    FRAMES-728.CSV"%g.perf.count,1880,111,18,SUN,MONO,1.)
 		type("%d PRIMITIVES    %d MiB RENDERER    %d × %d"%[prim,vram,get_viewport().size.x,get_viewport().size.y],1880,74,19,PAPER,MONO,1.)
 const AMBER=Color("ffb455")
 func entry(id,caption,y):
@@ -191,7 +194,7 @@ func page(g):
 		var minutes=46+floori(ticks/60.)
 		type("CAM 07  /  %02d:%02d:%02d"%[(21+floori(minutes/60.))%24,minutes%60,ticks%60],1552,117,21,PAPER)
 		shadowed=true
-		type("V "+(g.delivery.running if g.delivery else "7.2.7"),1818,1016,21,PAPER,MONO,1.)
+		type("V "+(g.delivery.running if g.delivery else "7.2.8"),1818,1016,21,PAPER,MONO,1.)
 		shadowed=false
 		return
 	box(0,0,1920,1080,Color("090d12eb"))
@@ -221,11 +224,11 @@ func page(g):
 			for name in g.files.opts:
 				var n=g.files.opts[name]
 				var v=str(n)
-				if name=="Lighting":v=["NIGHT","OVERCAST"][n]
+				if name=="Lighting":v=["NIGHT","OVERCAST","STORM  /  LATE PM"][n]
 				if name=="Gore":v=["OFF","NORMAL","EXTREME"][n]
 				if name=="Anti-aliasing":v=(["FXAA","TAA","MSAA 2X","FSR 2 QUALITY"][n] if g.weather.strong else ["OFF","OFF","MSAA 2X","OFF"][n])
 				if name=="Resolution":v=["DISPLAY","1920 x 1080","2560 x 1440","3840 x 2160"][n]
-				if name=="Graphics":v=["LOW","MEDIUM","HIGH","ULTRA","CINEMATIC"][n]
+				if name=="Graphics":v=["LOW","MEDIUM","HIGH","ULTRA","CINEMATIC","GTX 970"][n]
 				if name in ["Lightning","Fullscreen"]:v=["OFF","ON"][n]
 				if name=="Camera sway":v=["ON","OFF"][n]
 				if name=="Intensity":v=str(n)+"%"
@@ -246,20 +249,21 @@ func page(g):
 				option("Update","CHECK FOR UPDATES",1013,476,739,60,patch.message if patch.requested else "V "+patch.running)
 			type("RENDERING",1013,589,31,SUN,HEAD)
 			type("Forward+   /   Vulkan" if g.weather.strong else ("WebGL 2   /   Browser" if OS.has_feature("web") else "OpenGL compatibility"),1013,633,24)
-			var high=g.weather.strong and g.files.opts.Graphics>0
+			var high=g.weather.strong and g.files.opts.Graphics in [1,2,3,4]
 			type("Volumetric fog + planar reflections" if high else ("Planar reflections + shafts" if g.files.opts.Graphics else "Distance fog + surface highlights"),1013,683,24,GRAY)
-			if high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SDFGI" if g.files.opts.Graphics>=3 else "")+("   /   SSIL" if g.files.opts.Graphics==4 else ""),1013,727,22,SUN)
+			if g.files.opts.Graphics==5:type("Adaptive 70–100%   /   Native weapon view",1013,727,22,SUN)
+			elif high and g.files.opts.Graphics>=2:type("SSAO   /   SSR"+("   /   SDFGI" if g.files.opts.Graphics>=3 else "")+("   /   SSIL" if g.files.opts.Graphics==4 else ""),1013,727,22,SUN)
 			type("Zombies   /   pxltiger  +  OSCAR CREATIVO    CC BY 4.0",1013,920,17,GRAY)
 			type("Intensity controls ambushes and dread.",1013,798,22,GRAY)
 			type("Set it to 0 to disable both.",1013,831,22,GRAY)
 			type("F8   /   Performance counters",1013,887,22,SUN)
-			type("AKM  BURNER    /    SHOTGUN  dreamyX    /    CC BY 4.0",1013,955,17,GRAY)
+			type("AK-47 DuqueCD7 / RIG BURNER    /    SHOTGUN  dreamyX    /    CC BY 4.0",1013,955,17,GRAY)
 			type("ZOMBIE  David Glynch   /   Sketchfab Standard",1013,984,17,GRAY)
 		"Keys":
 			type("CONTROLS",108,250,109,PAPER,HEAD)
 			var j=0
 			for name in g.files.commands:
-				option(name,{"Rifle":"AKM   AUTO","Pistol":"MARK 23","Carbine":"CARBINE   OPTIC"}.get(name,name.to_upper()),120+855*int(j/10),305+60*(j%10),803,52,"PRESS A KEY" if name==g.remapping else key_name(name))
+				option(name,{"Rifle":"AK-47   AUTO","Pistol":"MARK 23","Carbine":"CARBINE   OPTIC"}.get(name,name.to_upper()),120+855*int(j/10),305+60*(j%10),803,52,"PRESS A KEY" if name==g.remapping else key_name(name))
 				j+=1
 			option("Done","BACK",120,935,803)
 			option("Factory","RESET CONTROLS",975,935,803)

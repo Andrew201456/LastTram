@@ -1,6 +1,7 @@
 extends Node3D
 # Keep the author's arm rig, weapon and animation player intact.
 const Library=preload("res://src/production.gd")
+var gloves
 var asset:Node3D
 var player:AnimationPlayer
 var skeleton:Skeleton3D
@@ -49,6 +50,7 @@ func seek(clip,t):
 		active=clip
 	time=t
 	player.seek(t,true)
+	if gloves:gloves.sync()
 func reset():
 	transform=Transform3D.IDENTITY
 	seek("allanims" if carbine else "Shoot",0. if carbine else 113./30.)
@@ -63,17 +65,13 @@ func present(a,offset):
 	var age=maxf(.0,a.shot_age-offset)
 	if a.timer>0.:
 		reload_at(clampf(a.clock_reload-offset/a.total_reload,0.,1.))
-	elif a.switch_pending>=0 or a.exchange>0.:
-		var holster=a.switch_pending>=0
-		var stage=clampf(1.-(a.switch_time+offset)/.128,0.,1.) if holster else clampf(1.-(a.exchange+offset)/.192,0.,1.)
-		if carbine:
-			seek("allanims",0.)
-			var lower=smoothstep(.0,1.,stage if holster else 1.-stage)
-			position.y=-lower*.43
-			rotation.x=-lower*.48
+	elif a.switch_pending>=0 or a.exchange>0. or a.first>0.:
+		var down=a.stow_phase(offset)
+		if carbine:seek("allanims",0.)
 		else:
-			if holster:seek("Hide",lerpf(4.1,134./30.,stage))
-			else:seek("Draw",lerpf(4.5,160./30.,stage))
+			if a.switch_pending>=0:seek("Hide",lerpf(4.1,134./30.,down))
+			else:seek("Draw",lerpf(4.5,160./30.,1.-down))
+			transform=rest*frame().affine_inverse()
 	elif carbine:
 		seek("allanims",minf(.20,age*1.65) if age<.121 else 0.)
 	else:seek("Shoot",113./30.+minf(age*1.37,10./30.))

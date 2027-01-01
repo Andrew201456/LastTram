@@ -428,6 +428,15 @@ func street():
 		f.block(p+Vector3.UP*.93,Vector3(1.91,1.82,.62),"645e4a")
 		for j in 4:f.block(p+Vector3(-.72+j*.44,1.36,-.34),Vector3(.21,.56,.05),GOLD,Vector3(0,0,.55))
 	f.show(self,surface,false)
+var fronts=[]
+var runoff=.0
+func rain(wet,gust,intensity):
+	if absf(runoff-gust)<.006:return
+	runoff=gust
+	pools.wet.set_shader_parameter("moisture",wet)
+	pools.wet.set_shader_parameter("rain_rate",intensity)
+	surface.set_shader_parameter("moisture",wet)
+	for material in fronts:material.set_shader_parameter("draft",gust)
 func burn(p,size):
 	var source=light(p+Vector3.UP*.94,"ff641c",14.*size,7.3*size)
 	source.light_volumetric_fog_energy=2.1
@@ -454,6 +463,7 @@ func burn(p,size):
 		m.shader=preload("res://fx/fire.gdshader")
 		m.set_shader_parameter("shift",rand.randf()*41.)
 		m.set_shader_parameter("smoke",smoke)
+		fronts.append(m)
 		panel.material_override=m
 		panel.position=p+Vector3((i-1)*.39*size,panel.mesh.size.y*.5-.35,(i-1)*.28)
 		panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -662,7 +672,7 @@ func tick(dt,list):
 	var i=0
 	for l in fires:
 		i+=1
-		l.light_energy=17.+3.3*sin(14*rngtime+i*4.)+2.7*sin(23*rngtime+i)
+		l.light_energy=14.8+2.9*sin(14*rngtime+i*4.)+2.1*sin(23*rngtime+i)+.93*sin(6.7*rngtime+i*3.)
 
 func battlefield():
 	var kit=Form.new()

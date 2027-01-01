@@ -9,7 +9,9 @@ static func instance(id):
 	state.handle_binary_image=3 # embed as uncompressed
 	var path="res://production/"+id+".glb"
 	var bytes:PackedByteArray
-	if id=="fps_animated_carbine" and !FileAccess.file_exists(path):
+	if id=="ak47" and !FileAccess.file_exists(path):
+		bytes=preload("res://src/field_content.gd").ak
+	elif id=="fps_animated_carbine" and !FileAccess.file_exists(path):
 		bytes=preload("res://src/field_content.gd").model
 	elif FileAccess.file_exists(path):
 		bytes=FileAccess.get_file_as_bytes(path)
@@ -72,6 +74,7 @@ static func instance(id):
 			m.extra_cull_margin=10.
 	for player in root.find_children("*","AnimationPlayer",true,false):
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if id=="akm_fps_animation":return root
 	var scene=PackedScene.new()
 	if scene.pack(root)==OK:cache[id]=scene
 	return root

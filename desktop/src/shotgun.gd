@@ -129,7 +129,7 @@ func reload_pose(elapsed,count,empty):
 		var arc=smoothstep(0.,.29,rack)*(1.-smoothstep(.46,.93,rack))
 		var current=body_pose()
 		transform=current.interpolate_with(neutral,.66*arc)*current.affine_inverse()
-		position+=Vector3(.008,.04,-.045)*arc
+		position+=Vector3(.008,-.023,-.045)*arc
 
 func present(arms,offset,dt):
 	transform=Transform3D.IDENTITY
@@ -141,12 +141,6 @@ func present(arms,offset,dt):
 	elif arms.switch_pending>=0 or arms.exchange>0. or (arms.first>0. and age>.45):
 		action="draw"
 		clip("Idle",0.)
-		var down=clampf((arms.first+offset)/.67,0.,1.)
-		if arms.switch_pending>=0:down=1.-clampf((arms.switch_time+offset)/.128,0.,1.)
-		elif arms.exchange>0.:down=clampf((arms.exchange+offset)/.192,0.,1.)
-		down=smoothstep(0.,1.,down)
-		position=Vector3(.028,-.47,.07)*down
-		rotation=Vector3(-.84,.17,-.27)*down
 	elif age<CYCLE:
 		action="cycle"
 		var f=age*34./CYCLE

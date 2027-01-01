@@ -1,7 +1,7 @@
 extends Node3D
 const Form=preload("res://src/foundry.gd")
 const GUNS=[
-	{"model":"AKM","capacity":30,"cadence":.099,"reload":1.89,"damage":35,"cone":.013,"lift":.042,"sound":"shot","length":.765},
+	{"model":"AK-47","capacity":30,"cadence":.099,"reload":1.89,"damage":35,"cone":.013,"lift":.042,"sound":"shot","length":.765},
 	{"model":"MARK 23","capacity":14,"cadence":.224,"reload":1.86,"damage":46,"cone":.009,"lift":.064,"sound":"shot","length":.219},
 	{"model":"SHOTGUN","capacity":6,"cadence":.87,"damage":19,"cone":.058,"lift":.071,"sound":"shot","length":.83},
 	{"model":"CARBINE","capacity":30,"cadence":.093,"reload":2.,"damage":32,"cone":.010,"lift":.037,"sound":"shot","length":.87}]
@@ -77,6 +77,9 @@ var ads=0.
 var breath=0.
 var after_run=0.
 var pulse=0.
+const HOLSTER=.128
+const DRAW=.192
+const ENTRY=.67
 var switch_pending=-1
 var switch_time=0.
 var punch=Vector3.ZERO
@@ -104,6 +107,7 @@ func mount(world):
 	bounce.light_color=Color("cadcef")
 	bounce.light_volumetric_fog_energy=0.
 	add_child(bounce)
+	if !Content.rifle_ready():slot=SG
 	for rig in [akm,shotgun]:
 		add_child(rig)
 		rig.mount()
@@ -114,6 +118,8 @@ func mount(world):
 		add_child(extra)
 		if extra!=carbine or Content.available():extra.mount(extra==carbine,akm.brass)
 		extra.visible=false
+	sidearm.gloves=preload("res://src/glove_driver.gd").new()
+	sidearm.gloves.setup(sidearm,shotgun,true)
 	var star=Form.new()
 	for i in 7:
 		var rot=Vector3(.38*sin(i*TAU/7),.38*cos(i*TAU/7),0)
@@ -188,6 +194,9 @@ func select_rig():
 	next_weapon=-1
 	shot_age=2.
 func switch_to(n):
+	if n==0 and !Content.rifle_ready():
+		game.message("AK-47 offline. Restart online to finish installation.")
+		return
 	if n==CARBINE and n>=slot_count():
 		game.message("Carbine offline. Restart online to finish installation.")
 		return
@@ -199,11 +208,17 @@ func switch_to(n):
 	inspect=0.
 	ammo_check=0.
 	if timer>0. or n==slot or switch_pending>=0:return
+	switch_time=HOLSTER*(1.-stow_phase())
 	switch_pending=n
-	switch_time=.128
+	first=0.
 	timer=0.
-	exchange=.32
+	exchange=switch_time+DRAW
 	game.play("toggle",-8)
+func stow_phase(offset=0.):
+	if switch_pending>=0:return 1.-clampf((switch_time+offset)/HOLSTER,0.,1.)
+	if exchange>0.:return clampf((exchange+offset)/DRAW,0.,1.)
+	if first>0. and shot_age>.45:return clampf((first+offset)/ENTRY,0.,1.)
+	return 0.
 func examine():
 	if kick>0. or timer>0. or exchange>0.:return
 	if slot==SG and shot_age<shotgun.CYCLE:return
@@ -219,6 +234,7 @@ func reload():
 	if slot==SG and shot_age<shotgun.CYCLE:
 		want_reload=true
 		return
+	first=0.
 	empty=loaded[slot]==0
 	emergency=adrenaline>.58 or game.life<32
 	total_reload=2.19 if emergency else 2.5
@@ -231,7 +247,6 @@ func reload():
 		var span=2.166667 if empty else 1.7
 		cues=[[.46/span,"detent"],[.68/span,"cloth"],[.87/span,"cloth"],[1.20/span,"detent"],[(1.78 if empty else 1.5)/span,"action"]]
 	if slot==SG:
-		first=0.
 		feed_count=mini(pockets[slot],GUNS[slot].capacity-loaded[slot])
 		fed=0
 		feed_scale=.91 if emergency else 1.
@@ -409,6 +424,7 @@ func melee():
 	inspect=0.
 	if kick>0 or timer>0 or exchange>0 or switch_pending>=0:return
 	if slot==SG and shot_age<shotgun.CYCLE:return
+	first=0.
 	kick=Strike.DURATION
 	blows=0
 	ammo_check=.0
@@ -504,11 +520,12 @@ func update(dt,walk,run):
 	base+=Vector3(-.091,-.025+.021*sin(game.walk*2.),.018)*hurry
 	var aim_pos=tune.shotgun_aim if slot==SG else tune.rifle_aim
 	if slot==PISTOL:
-		base+=Vector3(-.035,-.003,-.04)
+		base+=tune.sidearm_carry
 		aim_pos=Vector3(.004,-.024,-.365)
 	elif slot==CARBINE:
-		base+=Vector3(.003,-.043,-.043)
+		base+=tune.carbine_carry
 		aim_pos=Vector3(.0,-.0584,-.347)
+	elif slot==SG:base+=tune.shotgun_carry
 	position=base.lerp(aim_pos,weight)
 	rotation=Vector3((.014 if slot==SG else .002)*weight,.15*(1.-weight),0.)+Vector3(-.19,.46,.39)*hurry
 	if timer>0. and slot==SG:
@@ -518,7 +535,10 @@ func update(dt,walk,run):
 		rotation+=tune.tube_angle*hold
 	elif timer>0.:
 		var carry=ramp(clock_reload,0.,.20,.69,1.)
-		position+=(Vector3(-.017,.046,.026) if view is Field else tune.reload_shift)*carry
+		var shift=tune.reload_shift
+		if slot==PISTOL:shift=tune.sidearm_reload
+		elif slot==CARBINE:shift=tune.carbine_reload
+		position+=shift*carry
 		rotation+=tune.reload_angle*(.23 if view is Field else 1.)*carry
 	rotation.x-=wall*.06*(1.-weight)+land*.93
 	rotation.z+=breathing*1.36+walk.x*.96
@@ -541,6 +561,10 @@ func update(dt,walk,run):
 		angles+=spin_vel*h
 	position+=Vector3(follow.x,follow.y,0.)+spring_pos
 	rotation+=Vector3(follow.y,follow.x*.93,roll*steady)+angles
+	# Apply a shared curve to the whole assembly, preserving local contacts.
+	var lowered=smoothstep(0.,1.,stow_phase())
+	position+=tune.stow_shift*lowered
+	rotation+=tune.stow_angle*lowered
 	if striking:
 		# The weapon and native hand rig share the captured trajectory.
 		var delta=Strike.for_grip(Strike.DURATION-kick,slot==PISTOL)
@@ -579,9 +603,8 @@ func animate(offset):
 	elif slot==SG:
 		shotgun.present(self,offset,clampf(get_process_delta_time(),0.,.05))
 	elif timer>0.:view.reload_at(clampf(clock_reload-offset/total_reload,0.,1.))
-	elif switch_pending>=0:view.sample("Hide",.625*clampf(1.-(switch_time+offset)/.128,0.,1.))
-	elif exchange>0.:view.sample("Take",.625*clampf(1.-(exchange+offset)/.192,0.,1.))
-	elif first>0. and shot_age>.45:view.sample("Take",clampf(.67-first-offset,0.,.625))
+	elif switch_pending>=0:view.sample("Hide",.625*stow_phase(offset))
+	elif exchange>0. or first>0.:view.sample("Take",.625*(1.-stow_phase(offset)))
 	else:view.sample("Shoot",clampf(shot_age-offset,0.,.416666) if shot_age<.417 else 0.)
 	if flash>0.:
 		flare.position=view.point(view.MUZZLE)

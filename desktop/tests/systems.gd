@@ -49,10 +49,10 @@ func go():
 	verify(g.files.opts.FOV!=oldfov and mode!=g.files.opts.Resolution,"FOV and resolution controls")
 	var original=g.files.opts.Graphics
 	var modes={}
-	for i in 5:
+	for i in 6:
 		await push("Graphics")
 		modes[g.files.opts.Graphics]=true
-	verify(modes.size()==5 and original==g.files.opts.Graphics,"all five graphics presets")
+	verify(modes.size()==6 and original==g.files.opts.Graphics,"all six graphics presets")
 	await push("Controls")
 	await push("Reload")
 	press(KEY_G)

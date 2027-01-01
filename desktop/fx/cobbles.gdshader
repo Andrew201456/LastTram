@@ -14,6 +14,18 @@ uniform sampler2D reflection:repeat_disable,filter_linear;
 uniform mat4 reflected_camera;
 uniform bool reflecting=false;
 uniform bool detailed=false;
+uniform float moisture=.73;
+uniform float rain_rate=.81;
+vec2 ripple(vec2 p,float t){
+ vec2 cell=floor(p);
+ float seed=hash2(cell);
+ float phase=fract(t+seed*9.);
+ vec2 r=fract(p)-.5+(vec2(seed,hash2(cell+8.))-.5)*.24;
+ float rad=length(r);
+ float delta=rad-.36*phase;
+ float amplitude=(1.-phase)*smoothstep(.0,.11,phase)*(1.-smoothstep(.012,.068,abs(delta)));
+ return r/max(.003,rad)*amplitude*cos(96.*delta)*smoothstep(.0,.18,rain_rate-seed);
+}
 varying vec3 position;
 float bed(vec2 p){
  return textureLod(road_height,(p+vec2(47.,87.5))/vec2(94.,117.),0.).r;
@@ -48,7 +60,16 @@ void fragment(){
  float grain=texture(tarmac_height,auv).r;
  if(detailed && near_detail>0.){
   vec2 slope_view=eye.xz/max(abs(eye.y),.28*length(eye));
-  auv+=slope_view*(grain-.47)*.006*near_detail;
+  vec2 step_uv=slope_view*.00155*near_detail;
+  float layer=.0;
+  vec2 displaced=auv-step_uv*2.;
+  for(int i=0;i<5;i++){
+   float road=1.-textureLod(tarmac_height,displaced,0.).r;
+   if(layer>=road)break;
+   displaced+=step_uv;
+   layer+=.2;
+  }
+  auv=displaced;
  }
  float lane=smoothstep(2.84,3.22,abs(p.x)+.62*(breaks-.51)+.39*(grain-.43));
  float tarmac=max(lane,smoothstep(.658,.79,breaks*.82+grain*.27))*(1.-.81*broken);
@@ -58,17 +79,21 @@ void fragment(){
  stone=mix(stone,asphalt,tarmac);
  shape=mix(shape,texture(tarmac_nor_gl,auv).rg*2.-1.,tarmac);
  packed=mix(packed,texture(tarmac_arm,auv).rgb,tarmac);
- float pool=(1.-smoothstep(.415,.488,height+.068*(grit(p*6.)-.5)+.058*(packed.r-.9)))*(1.-.77*broken);
+ float pool=(1.-smoothstep(.415,.488,height+.085*(.81-moisture)+.068*(grit(p*6.)-.5)+.058*(packed.r-.9)))*(1.-.77*broken);
  pool=max(pool,smoothstep(8.13,8.91,abs(p.x))*(1.-smoothstep(8.96,9.23,abs(p.x)))*.9);
  float tracks=1.-smoothstep(.056,.2,abs(abs(p.x)-1.65));
- vec2 drop=fract(p*2.7)-.5;
- float wave=fract(TIME*1.89+hash2(floor(p*2.7))*14.);
- float ring=sin((length(drop)-wave*.41)*87.)*(1.-smoothstep(.0,.11,abs(length(drop)-wave*.41)))*(1.-wave);
- vec2 slope=-shape*mix(.79,.032,pool)+drop*ring*.18+vec2(.02,-.018)*(grit(p*19.+TIME*2.)-.5);
+ vec2 waves=vec2(0.);
+ if(pool>.015 && near_detail>0.) {
+  waves=ripple(p*2.13,TIME*1.72);
+  if(detailed) waves+=ripple(p.yx*3.49+.3,TIME*2.21).yx*.64;
+ }
+ vec2 slope=-shape*mix(.77,.048,pool)+waves*.093*pool*near_detail+vec2(.02,-.018)*(grit(p*19.+TIME*2.)-.5)*near_detail;
  vec3 local_normal=normalize(vec3(slope.x,1.,-slope.y)-vec3(grad.x,0.,grad.y)*(1.-pool));
  NORMAL=normalize(mat3(VIEW_MATRIX)*local_normal);
  ALBEDO=stone*(1.-pool*.39)*(.52+.47*grit(p*.58))*(1.-.22*tracks);
- ROUGHNESS=mix(.14+packed.g*.39,.062,pool);
+ float damp=clamp(moisture*(.6+.5*grain+.2*tyre),.0,1.);
+ ROUGHNESS=mix(.29+packed.g*.48-.19*damp,.097+.045*(1.-grain),pool);
+ ALBEDO*=1.-.19*damp;
  SPECULAR=.41+.11*pool;
  AO=packed.r*(1.-.24*(1.-grain)*tarmac);
  if(reflecting){
@@ -77,7 +102,7 @@ void fragment(){
   tc+=vec2(slope.x,slope.y)*vec2(.089,.12);
   float edge=min(min(tc.x,1.-tc.x),min(tc.y,1.-tc.y));
   float fresnel=pow(1.-clamp(dot(normalize(eye),local_normal),0.,1.),3.);
-  float film=pool*smoothstep(.002,.045,edge)*(.39+.48*fresnel)*step(.1,q.w);
+  float film=pool*smoothstep(.002,.045,edge)*(.22+.46*fresnel)*step(.1,q.w);
   vec3 city=texture(reflection,tc).rgb;
   ALBEDO*=1.-film*.78;
   SPECULAR*=1.-film*.9;

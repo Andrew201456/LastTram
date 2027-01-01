@@ -3,10 +3,17 @@ extends Resource
 @export_range(50.,70.) var fov=59.
 @export var aim_fov=56.
 @export var carry=Vector3(.138,-.114,-.37)
-@export var reload_shift=Vector3(-.03,.115,.046)
+@export var sidearm_carry=Vector3(-.035,.038,-.009)
+@export var shotgun_carry=Vector3(.0,-.0665,.0)
+@export var carbine_carry=Vector3(.003,-.0045,-.043)
+@export var sidearm_reload=Vector3(-.055,-.013,-.037)
+@export var carbine_reload=Vector3(-.017,.026,.026)
+@export var stow_shift=Vector3(-.045,-.45,.055)
+@export var stow_angle=Vector3(-.59,.23,.20)
+@export var reload_shift=Vector3(-.03,.077,.046)
 @export var reload_angle=Vector3(.047,.24,-.31)
-@export var tube_shift=Vector3(-.052,.077,.041)
-@export var tube_angle=Vector3(.016,.145,.16)
+@export var tube_shift=Vector3(-.042,.0275,.028)
+@export var tube_angle=Vector3(-.008,.145,.16)
 @export var ads_seconds=.205
 @export var sway_decay=10.
 @export_group("Recoil")
@@ -58,5 +65,5 @@ extends Resource
 @export var aim_drift=.00012
 @export var sway_lag=18.
 @export var strafe_tilt=1.76
-@export var rifle_aim=Vector3(0,-.056,-.402)
+@export var rifle_aim=Vector3(0,-.052,-.402)
 @export var shotgun_aim=Vector3(0,-.077,-.358)

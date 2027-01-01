@@ -46,3 +46,10 @@ https://sketchfab.com/3d-models/fps-melee-animation-16263e12adb7436db715e2fdb7db
 CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 Weapon track sampled and retargeted to each equipped weapon.
 Source SHA-256 3a4e718f73761aa8f80c0f683917c57078fe9ccfe7a8aa1b675cc39259d8a5fa
+
+AK-47 • FPS Character Animation Pack by Cristian David Duque Camacho (DuqueCD7)
+https://sketchfab.com/3d-models/fps-character-animation-pack-ak-47-b95778a564094fc3a49d1d6a3b6a30ab
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Rifle and detachable magazine selected with original mesh buffers, skin and 6 maps. Runtime attachment and playback use the existing BURNER action rig. Separate arm and camera branches omitted.
+Source SHA-256 18d33fed671b243cfcd6d0c43c4193c81c94d84135708eab71d85fb2d9e1edc3
+Rifle SHA-256 cf8406ff5b26b734fad164c671240e01ed96600d5bcd29618705ffef0604d642

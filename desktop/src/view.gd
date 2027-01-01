@@ -1,7 +1,7 @@
 extends Node3D
 # AKM / BURNER. All authoring times are samples of the original Scene at 60 Hz.
 const Library=preload("res://src/production.gd")
-const MUZZLE=Vector3(0,0,.494)
+const MUZZLE=Vector3(0,.002,.509)
 const PORT=Vector3(-.023,.014,.025)
 const EVENTS=[455.,490.,568.,674.]
 const LH=37
@@ -20,8 +20,9 @@ var right:Marker3D
 var lt:Marker3D
 var rt:Marker3D
 var brass:MeshInstance3D
-var mag:MeshInstance3D
-var spare:MeshInstance3D
+var finish
+var mag:Node3D
+var spare:Node3D
 var grasp=[]
 var poses={}
 var last=-1.
@@ -89,25 +90,21 @@ func mount():
 	left.transform=poses[360][0]
 	right.transform=poses[360][1]
 	grasp=[poses[454][0],poses[670][0]]
-	# One rigid joint per mesh, 100% weight on every vertex. Bind these
-	# instances to actual scene nodes instead of applying skin motion twice.
-	# Keep both the original mesh buffers and Skin resources intact.
-	mag.reparent(socket,true)
-	mag.skeleton=NodePath("")
-	mag.transform=Transform3D.IDENTITY
-	var round_mesh=parts[1]
-	round_mesh.reparent(mag,true)
-	round_mesh.skeleton=NodePath("")
-	round_mesh.transform=Transform3D.IDENTITY
-	# The game spawns a physical casing, so suppress the baked ejection.
+	# The original rig drives the replacement. No visible legacy rifle.
 	brass=parts[0]
 	brass.visible=false
+	for i in range(1,parts.size()):parts[i].free()
+	mag=null
 	sample("Shoot",0.)
+	if preload("res://src/field_content.gd").rifle_ready():
+		finish=preload("res://src/ak47_skin.gd").new()
+		mag=finish.mount(self)
 func point(p):
 	return get_parent().to_local(socket.to_global(p))
 func reset():
 	if is_instance_valid(spare):spare.free()
 	spare=null
+	if !mag:return
 	if mag.get_parent()!=socket:mag.reparent(socket,true)
 	mag.transform=Transform3D.IDENTITY
 	last=-1.
@@ -137,10 +134,9 @@ func contact(f):
 		var old=mag
 		mag=spare
 		spare=null
-		old.layers=1
-		old.get_child(0).visible=false
+		for piece in old.get_children():piece.layers=1
 		var v=game.hero.velocity*.49+game.eye.global_basis*Vector3(-.47,-1.15,-.66)
-		var box=old.mesh.get_aabb()
+		var box=finish.box
 		game.effects.discard(game,old,box.get_center(),box.size,v,Vector3(3.2,1.3,-4.1),.29,6.,"magfloor")
 	elif f==568.:
 		transfer(mag,grip)
@@ -169,9 +165,6 @@ func pose(f,reloading):
 	# inertia and kick are applied once to the complete constrained rig.
 	var raw=global_transform.affine_inverse()*socket.global_transform
 	var desired=Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
-	if f<60. or f>=1240.:
-		var k=smoothstep(0.,60.,60.-f if f<60. else f-1240.)
-		desired=Transform3D(Basis.from_euler(Vector3(-.56,.36,.19)*k),Vector3(-.08,-.28,.08)*k)*desired
 	rifle.transform=desired*raw.affine_inverse()*rifle.transform
 	rt.global_transform=right.global_transform
 	lt.global_transform=left.global_transform
@@ -228,6 +221,7 @@ func pose(f,reloading):
 			q=q.slerp(poses[423][2][l],reach)
 			hands.set_bone_pose_rotation(l,q)
 	palm.transform=hands.get_bone_global_pose(LH)
+	if finish:finish.sync(self)
 	if gloves:gloves.sync()
 func solve(upper,fore,helper,wrist_id,target,frame):
 	var side=-1. if wrist_id==LH else 1.

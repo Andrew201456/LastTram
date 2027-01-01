@@ -2,6 +2,8 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform float timecode=0.;
 uniform float wet=0.;
+uniform vec2 epicentre;
+uniform float wave_power=0.;
 uniform float hurt=0.;
 uniform float dread=0.;
 uniform vec2 side;
@@ -30,6 +32,12 @@ void fragment(){
   vec3 bead=rain(UV*vec2(1.78,1.),14.,timecode)+rain(UV*vec2(1.78,1.),26.,timecode*.7);
   q-=bead.xy*.059*rain_amount;
   spec=rain_amount*(bead.z*.063+bead.y*1.48);
+ }
+ if(wave_power>.01){
+  vec2 shock=SCREEN_UV-epicentre;
+  float radius=length(shock*vec2(1.78,1.));
+  float wave=1.-smoothstep(.0,.092,abs(radius-(.75-wave_power)*1.78));
+  q+=shock*wave*wave_power*.018;
  }
  vec3 scene=texture(lens,q).rgb;
  float ink=randf(floor(FRAGCOORD.xy*.83)+fract(timecode*24.))*.007;

@@ -83,7 +83,7 @@ var storm_bus
 var hit_dir=Vector2.ZERO
 var ricochet_gate=0.
 const FieldContent=preload("res://src/field_content.gd")
-var fetching_carbine=false
+var sync_text=""
 func _ready():
 	get_tree().auto_accept_quit=false
 	perf.begin(get_tree())
@@ -103,9 +103,7 @@ func _ready():
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if quitting:return
-	fetching_carbine=true
 	await FieldContent.prepare(self)
-	fetching_carbine=false
 	if !quitting:initialize()
 func initialize():
 	add_child(hero)
@@ -225,6 +223,7 @@ func noise(id,p,db,speed,source=null):
 			break
 var trap=preload("res://src/ankle.gd").new()
 var perf=preload("res://src/frame_log.gd").new()
+var adaptive=preload("res://src/adaptive.gd").new()
 var applied={}
 func options(first=false):
 	var config=files.opts
@@ -236,7 +235,9 @@ func options(first=false):
 	var t=Time.get_ticks_usec()
 	var graphics="Graphics" in diff
 	var screen="Resolution" in diff or "Fullscreen" in diff
-	var sampling="Anti-aliasing" in diff
+	var budget=config.Graphics==5
+	var level=1 if budget else config.Graphics
+	var sampling="Anti-aliasing" in diff or (graphics and (budget or applied.get("Graphics")==5))
 	var vp=get_viewport()
 	var aa=config["Anti-aliasing"]
 	if !weather.strong and aa!=2:aa=-1
@@ -246,14 +247,15 @@ func options(first=false):
 	if "Lamp power" in diff:beam.light_energy=config["Lamp power"]*.92
 	t=perf.step("controls",t)
 	if graphics:
-		weather.quality(config.Graphics)
+		weather.quality(level,budget)
 		t=perf.step("environment",t)
+		if optic:optic.wet_surfaces(level>=2)
 		var mq=Viewport.MSAA_2X if config.Graphics>=1 else Viewport.MSAA_DISABLED
 		if optic and optic.target.msaa_3d!=mq:optic.target.msaa_3d=mq
-		vp.mesh_lod_threshold=[2.5,1.8,1.3,1.,.75][config.Graphics]
+		vp.mesh_lod_threshold=[2.5,1.8,1.3,1.,.75,2.1][config.Graphics]
 		if beam.shadow_enabled!=(config.Graphics>=1):beam.shadow_enabled=config.Graphics>=1
 		t=perf.step("viewmodel+lod",t)
-		street.quality(config.Graphics,weather.strong)
+		street.quality(level,weather.strong and !budget)
 		t=perf.step("street+probes",t)
 		weather.focus(mode in ["Terminal","Confirm","Lost"])
 	if sampling:
@@ -268,7 +270,7 @@ func options(first=false):
 		if aa==3:vp.fsr_sharpness=.38
 		t=perf.step("AA",t)
 	if "Lighting" in diff or graphics:
-		weather.lighting(config.Lighting==1)
+		weather.lighting(config.Lighting!=0,config.Lighting==2)
 		t=perf.step("lighting",t)
 	var window=DisplayServer.get_name()!="headless" and !(first and "--windowed" in OS.get_cmdline_args())
 	if screen and window:
@@ -285,7 +287,7 @@ func options(first=false):
 		if window and config.Resolution and (config.Fullscreen or OS.has_feature("web")):
 			var h=DisplayServer.window_get_size().y if OS.has_feature("web") else DisplayServer.screen_get_size().y
 			ratio=clampf(ratio*[0.,1080.,1440.,2160.][config.Resolution]/maxf(h,1.),.25,2.)
-		if !is_equal_approx(vp.scaling_3d_scale,ratio):vp.scaling_3d_scale=ratio
+		adaptive.setup(vp,optic,budget,ratio/.70 if aa==3 and budget else ratio)
 		perf.step("render_scale",t)
 	applied=config.duplicate()
 func change_option():
@@ -296,6 +298,7 @@ func change_option():
 var old_eye:Transform3D
 var new_eye:Transform3D
 var camera_ready=false
+var gait=Vector2.ZERO
 func state(s):
 	if camera_ready:
 		eye.global_transform=new_eye
@@ -383,6 +386,7 @@ func warm():
 		var original=arms.slot
 		arms.update(.016,Vector2.ZERO,false)
 		for slot in arms.slot_count():
+			if slot==0 and !FieldContent.rifle_ready():continue
 			arms.slot=slot
 			arms.select_rig()
 			arms.animate(0.)
@@ -511,7 +515,8 @@ func start(resume=false):
 		charge=a[6]
 		beam.visible=bool(a[7])
 		var w=snapshot.weapon
-		arms.slot=int(w[0]) if int(w[0])<arms.slot_count() else 0
+		arms.slot=int(w[0]) if int(w[0])<arms.slot_count() else (0 if FieldContent.rifle_ready() else arms.SG)
+		if arms.slot==0 and !FieldContent.rifle_ready():arms.slot=arms.SG
 		var rifle=snapshot.get("carbine",[30,90])
 		var tube=snapshot.get("shotgun",[6,36])
 		arms.loaded=[int(w[1]),int(w[2]),int(tube[0]),int(rifle[0])]
@@ -540,8 +545,9 @@ func start(resume=false):
 	eye.rotation=Vector3(pitch,0,0)
 	eye.position=Vector3.UP*1.61
 	arms.reset()
+	gait=Vector2.ZERO
 	arms.select_rig()
-	if !resume:arms.first=.67
+	if !resume:arms.first=arms.ENTRY
 	message("Checkpoint restored" if resume else "Survive the waves. Restore Line 07 for optional extraction.")
 	if !resume:
 		siege.tick(0.)
@@ -626,6 +632,7 @@ func blast():
 	var force=1.-smoothstep(2.,21.,location.distance_to(hero.position))
 	quake=maxf(quake,.75*force)
 	tinnitus=.47*force
+	edge.material.set_shader_parameter("epicentre",eye.unproject_position(location)/get_viewport().get_visible_rect().size if !eye.is_position_behind(location) else Vector2(.5,.5))
 	noise("blast",location,-2.,randf_range(.88,1.13))
 	play("blast",-17.,.87)
 func mission():
@@ -682,7 +689,7 @@ func use(id):
 		arms.pockets[1]=mini(999,arms.pockets[1]+18)
 		arms.pockets[2]=mini(999,arms.pockets[2]+10)
 		arms.pockets[3]=mini(999,arms.pockets[3]+60)
-		message("AKM +60   Mark 23 +18   Shotgun +10   Carbine +60")
+		message("AK-47 +60   Mark 23 +18   Shotgun +10   Carbine +60")
 	elif id in ["west","east"]:
 		message("Traction fuse secured. Check the evacuation map.")
 		play("voice2",-8,.76)
@@ -758,7 +765,9 @@ func _input(e):
 	if action!=null:actions.append(action)
 	if code in [-4,-5]:
 		keys.erase(code)
-		if action==null:arms.switch_to(posmod(arms.slot+(1 if code==-5 else -1),arms.slot_count()))
+		if action==null:
+			var first_slot=0 if FieldContent.rifle_ready() else 1
+			arms.switch_to(first_slot+posmod(arms.slot-first_slot+(1 if code==-5 else -1),arms.slot_count()-first_slot))
 func command(id):
 	match id:
 		"Fire":arms.shoot()
@@ -836,7 +845,9 @@ func controller(dt):
 	if old!=floori(walk/PI):
 		play("step"+str(randi()%6),-18 if low else -11,randf_range(.91,1.15))
 		attract(1.6 if low else (11. if run else 4.1))
-	var motion=Vector2(sin(walk),sin(walk*2))*.004*pace*files.opts["Camera sway"]
+	var footfall=Vector2(sin(walk),sin(walk*2))*.0036*pace*files.opts["Camera sway"]
+	gait=gait.lerp(footfall,1.-exp(-dt*22.))
+	var motion=gait*files.opts["Camera sway"]
 	eye.position=Vector3(motion.x*.54,hull.shape.height-.18+.57*motion.y+.0031*sin(age*2.2),0)
 	eye.rotation=arms.camera_kick(dt)+Vector3(pitch,0,files.opts["Camera sway"]*(motion.x*(.52-.26*arms.weight)+pain*.042))
 	var sway=files.opts["Camera sway"]
@@ -932,12 +943,14 @@ func _process(dt):
 	if quitting:return
 	display.queue_redraw()
 	edge.material.set_shader_parameter("timecode",age)
+	edge.material.set_shader_parameter("wave_power",quake*files.opts["Camera sway"] if mode=="Street" else 0.)
 	edge.material.set_shader_parameter("wet",wind_mix*(1.-.78*arms.weight) if mode=="Street" and files.opts.Graphics>=1 else 0.)
 	edge.material.set_shader_parameter("hurt",pain if mode=="Street" else 0.)
 	edge.material.set_shader_parameter("side",hit_dir)
 	stamp+=dt
 	age+=dt
 	if !loaded:return
+	adaptive.tick(get_viewport(),mode=="Street")
 	if mode=="Street" and camera_ready:
 		var alpha=Engine.get_physics_interpolation_fraction()
 		eye.global_transform=old_eye.interpolate_with(new_eye,alpha)
@@ -948,6 +961,7 @@ func _process(dt):
 			if z.in_view(frustum,slope):z.present(alpha)
 		if trap.z and trap.phase!=trap.DORMANT:trap.z.present(alpha)
 	if weather.update(dt,eye,!files.opts.Lightning):play("thunder",-7,randf_range(.86,1.06))
+	street.rain(weather.wetness,weather.gust,weather.rain_level)
 	if !stage.is_empty() and mode in ["Terminal","Confirm"]:
 		dread.menu(self,dt)
 		street.tick(dt,[])

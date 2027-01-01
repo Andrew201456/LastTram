@@ -7,8 +7,8 @@ const TYPES={
 	"spray":[29,.47,.018,5.9,Color(.38,.004,.008,.93),Vector3(0,-8.8,0)],
 	"breath":[7,.85,.155,.62,Color(.68,.77,.88,.17),Vector3(.26,.26,0)],
 	"smoke":[17,2.54,1.7,1.8,Color(.1,.107,.116,.6),Vector3(.64,.76,0)],
-	"flame":[21,1.02,.66,2.1,Color(5.,1.24,.19,.68),Vector3(.62,1.51,0)],
-	"ember":[52,2.1,.021,3.8,Color(6.2,1.15,.053,1.),Vector3(1.71,.68,0)]
+	"flame":[21,1.02,.66,2.1,Color(1.,.34,.073,.68),Vector3(.62,1.51,0)],
+	"ember":[52,2.1,.021,3.8,Color(1.,.32,.062,1.),Vector3(1.71,.68,0)]
 }
 static func make(host,kind,loop=false):
 	var spec=TYPES[kind]
@@ -45,6 +45,7 @@ static func make(host,kind,loop=false):
 	q.size=Vector2(1.,2.2 if kind in ["ember","flame","spray"] else 1.)*float(spec[2])
 	q.material=ShaderMaterial.new()
 	q.material.shader=preload("res://fx/plume.gdshader")
+	if kind in ["ember","flame"]:q.material.set_shader_parameter("hot",true)
 	e.draw_pass_1=q
 	host.add_child(e)
 	return e

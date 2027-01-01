@@ -33,7 +33,7 @@ func trail(a,b,life):
 	ray[0].global_position=a.lerp(b,.55)
 	ray[0].look_at(b,Vector3.UP if absf(a.direction_to(b).y)<.99 else Vector3.RIGHT)
 func register(z):
-	var limit=[3,5,7,9,10][z.game.files.opts.Graphics]
+	var limit=[3,5,7,9,10,4][z.game.files.opts.Graphics]
 	corpses=corpses.filter(func(x):return is_instance_valid(x) and !x.corpse.sleeping)
 	while corpses.size()>=limit:
 		var old=corpses.pop_front()

@@ -29,7 +29,16 @@ func prop(parent,key,x,y,z,yaw=0.,size=1.):
 			m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.gi_mode=GeometryInstance3D.GI_MODE_STATIC
 func furnish(street):
+	# A broken transfer point at the first vehicle, and the abandoned clinic exit.
 	for r in [
+		["cardboard_box_01",-6.16,.025,7.77,.68,.67],
+		["trashbag",-6.51,.02,8.04,.44,.74],
+		["rusted_wheel_rim_01",-5.91,.014,8.67,.73,.77],
+		["medical_box",8.44,.015,4.52,.53,.9],
+		["wheelchair_01",9.78,.066,4.55,-.84,.93],
+		["wine_bottles_01",9.22,.066,4.04,.91,.86],
+		["medical_box",10.18,.065,4.89,.45,.77],
+		["metal_trash_can",11.52,.065,5.75,-.53,.81],
 		["concrete_road_barrier_02",-9.8,.061,9.12,-.33],["concrete_road_barrier_02",-6.8,0,-4.58,.36],
 		["old_military_crate",-10.45,.062,8.16,.19],["ammo_box",-10.4,.375,8.,-.18],["cement_bag",-9.14,.074,9.55,.61],
 		["utility_box_01",11.87,.064,3.8,-1.57],["metal_trash_can",11.1,.06,.65,-1.34],["trashbag",10.79,.062,1.72,.3],

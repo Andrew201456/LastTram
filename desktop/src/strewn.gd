@@ -36,6 +36,15 @@ static func fill(street):
 	for i in sack.get_surface_count():sack.surface_set_material(i,cloth)
 	var box=sack.get_aabb()
 	prop.free()
+	# Pages blown into the two gutters, instanced once per street section.
+	for section in 4:
+		var scatter=[]
+		for j in 34:
+			var side=1. if j%2 else -1.
+			var location=Vector3(side*(8.07+rng.randf_range(-.51,.69)),.023+j*.00016,12.-section*21.-rng.randf_range(.0,19.))
+			var fold=Basis(Vector3.UP,rng.randf()*TAU)*Basis(Vector3.RIGHT,rng.randf_range(-.08,.14))
+			scatter.append(Transform3D(fold.scaled(Vector3.ONE*rng.randf_range(.68,1.08)),location))
+		batch(street,page,scatter,24.,false)
 	for zone in 5:
 		var list=[]
 		for i in 38:

@@ -8,9 +8,14 @@ var original
 var source_pose=[]
 var glove:MeshInstance3D
 const DIGITS=[1,5,9,14,18]
-func setup(view,shotgun):
-	input=view.hands
+var pistol=false
+func setup(view,shotgun,sidearm=false):
+	pistol=sidearm
+	input=view.skeleton if pistol else view.hands
 	original=input.find_children("*","MeshInstance3D",true,false)[0]
+	if pistol:
+		for mesh in input.find_children("*","MeshInstance3D",true,false):
+			if "Hand_Mesh_" in mesh.mesh.resource_name:mesh.visible=false
 	skin=shotgun.skeleton.duplicate()
 	view.add_child(skin)
 	skin.transform=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.01),Vector3.ZERO)
@@ -19,6 +24,7 @@ func setup(view,shotgun):
 	for i in skin.get_bone_count():bind.append(skin.get_bone_global_pose(i))
 	source_pose.resize(input.get_bone_count())
 	original.visible=false
+	if !pistol:original.mesh=null
 	sync()
 func palm(w,i,p):
 	var x=(p-i).normalized()
@@ -27,8 +33,12 @@ func palm(w,i,p):
 func sync():
 	var to_skin=skin.global_transform.affine_inverse()*input.global_transform
 	for i in source_pose.size():source_pose[i]=to_skin*input.get_bone_global_pose(i).origin
-	arm(4,37,4)
-	arm(28,15,8)
+	if pistol:
+		arm(4,6,5)
+		arm(28,30,29)
+	else:
+		arm(4,37,4)
+		arm(28,15,8)
 func arm(w,s,fore):
 	var start=bind[w].origin
 	var target=source_pose[s]

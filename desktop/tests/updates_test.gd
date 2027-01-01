@@ -18,8 +18,8 @@ func go():
 	print("BOOT ",d.running," serial ",d.serial," high ",d.high_water," directory ",OS.get_user_data_dir())
 	var actual=d.game.display.get_script().get_script_constant_map().get("PANEL_REVISION",710)
 	print("PANEL ",actual)
-	verify(d.serial==(7 if action=="patched" else 0),"expected build")
-	verify(actual==(727 if action=="patched" else 720),"resource override")
+	verify(d.serial==(8 if action=="patched" else 0),"expected build")
+	verify(actual==(728 if action=="patched" else 720),"resource override")
 	d.game.state("Settings")
 	d.game.display.queue_redraw()
 	for i in 4:await process_frame
@@ -39,7 +39,7 @@ func go():
 		verify(!d.matches(base+"/latest.json",parsed),"invalid payload rejected")
 		if action=="stage":
 			d.busy=true
-			d.file_pending=d.ROOT+"7.test.part"
+			d.file_pending=d.ROOT+"8.test.part"
 			d.staged=parsed
 			d.document=document
 			DirAccess.copy_absolute(base+"/"+parsed.sha256+".pck",d.file_pending)
@@ -47,7 +47,7 @@ func go():
 			for i in 3000:
 				if !d.busy:break
 				await process_frame
-			verify(d.pending=="7.2.7" and d.running=="7.2.0" and !d.busy,"staged for next launch")
+			verify(d.pending=="7.2.8" and d.running=="7.2.0" and !d.busy,"staged for next launch")
 		else:
 			d.busy=true
 			d.response(0,200,[],document)
@@ -58,7 +58,7 @@ func go():
 			if !d.busy:break
 			await process_frame
 		print("STATUS ",d.message," ",d.pending)
-		verify(d.pending=="7.2.7","real remote staged")
+		verify(d.pending=="7.2.8","real remote staged")
 	elif action=="offline":
 		d.game.display.activate("Update",1)
 		verify(d.requested,"manual pressed")
@@ -66,9 +66,9 @@ func go():
 		d.response(1,0,[],PackedByteArray())
 		verify(!d.busy and d.game.mode=="Settings","offline nonblocking")
 	elif action=="rollback":
-		verify(FileAccess.file_exists(d.ROOT+"7.failed"),"bad boot isolated")
+		verify(FileAccess.file_exists(d.ROOT+"8.failed"),"bad boot isolated")
 	elif action=="corrupt":
-		verify(!FileAccess.file_exists(d.ROOT+"7.pck"),"removed corrupt pack")
+		verify(!FileAccess.file_exists(d.ROOT+"8.pck"),"removed corrupt pack")
 	d.game.start()
 	for i in 8:await physics_frame
 	verify(d.game.mode=="Street" and d.game.wave==1 and d.game.crowd.size()>0,"survival operational")

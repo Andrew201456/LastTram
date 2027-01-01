@@ -17,7 +17,15 @@ var high=false
 var lowfog=[]
 var daylight=true
 var streaks=CPUParticles3D.new()
-func lighting(day):
+var dusk=false
+var wetness=.73
+var gust=.34
+var rain_level=.81
+var rain_budget=1.
+var mist=false
+func lighting(day,afternoon=false):
+	dusk=afternoon
+	sky_mat.set_shader_parameter("dusk",dusk)
 	daylight=day
 	sky_mat.set_shader_parameter("daylight",day)
 	moon.rotation_degrees=Vector3(-43,151,0) if day else Vector3(-36,146,0)
@@ -29,6 +37,20 @@ func lighting(day):
 	world.ambient_light_color=Color("a8b1b2" if day else "90adcf")
 	world.ambient_light_energy=(.72 if strong else .61) if day else (.66 if strong else .63)
 	world.fog_density=(.0053 if day else night.fog_density) if strong and world.volumetric_fog_enabled else (.012 if day else .014)
+	world.ambient_light_sky_contribution=.32
+	world.fog_sun_scatter=.028
+	if dusk:
+		moon.rotation_degrees=Vector3(-19.,163.,0.)
+		moon.light_color=Color("ffdaaf")
+		moon.light_specular=.54
+		world.ambient_light_color=Color("a7bdd3")
+		world.ambient_light_energy=.81 if strong else .74
+		world.ambient_light_sky_contribution=.41
+		world.fog_light_color=Color("859bb3")
+		world.fog_light_energy=.735
+		world.fog_sun_scatter=.046
+		world.fog_density=.0038 if mist else .0086
+		world.tonemap_exposure=.994 if strong else .872
 	if !day:
 		world.ambient_light_color=night.ambient_light_color
 		world.ambient_light_sky_contribution=night.ambient_light_sky_contribution
@@ -183,10 +205,15 @@ func setup(cam):
 	splash.draw_pass_1=bead
 	splash.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	splash.local_coords=false
-func quality(n):
+func quality(n,budget=false):
+	mist=strong and n>=1 and !budget
 	if strong:
-		world.volumetric_fog_enabled=n>=1
-		world.ssr_enabled=n>=1
+		world.volumetric_fog_enabled=mist
+		world.volumetric_fog_anisotropy=.34
+		world.glow_enabled=n>=1 and !budget
+		world.ssao_detail=.51
+		world.ssao_sharpness=.76
+		world.ssr_enabled=n>=1 and !budget
 		world.ssao_enabled=n>=2
 		high=n>=2
 		world.ssil_enabled=n==4
@@ -211,10 +238,12 @@ func quality(n):
 	var desired=[16,115,187,226,274][n]
 	if streaks.amount!=desired:streaks.amount=desired
 	streaks.emitting=n>=1
-	moon.directional_shadow_max_distance=[16,23,30,40,54][n]
+	moon.directional_shadow_max_distance=21. if budget else [16,23,30,40,54][n]
+	moon.light_angular_distance=.32 if strong and n>=2 else .0
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
-	drops.amount_ratio=[.212,.415,.634,.781,1.][n]
+	rain_budget=[.212,.415,.634,.781,1.][n]
+	drops.amount_ratio=rain_budget
 	world.fog_density=.0053 if n>=1 and strong else .013
 func update(dt,cam,reduce):
 	time+=dt
@@ -229,11 +258,16 @@ func update(dt,cam,reduce):
 	flash=maxf(0.,flash-dt)
 	var energy=0.
 	if flash>0 and !reduce:energy=smoothstep(.04,.33,flash)*(.36 if flash>.31 and flash<.43 else 1.)
-	moon.light_energy=(1.23 if daylight else 1.49)+energy*3.71
+	var pressure=.5+.31*sin(.136*time)+.19*sin(.047*time+.6)
+	gust=.29+.13*sin(.77*time)+.09*sin(1.37*time)+.13*pressure
+	rain_level=.36+.64*pressure
+	wetness=lerpf(wetness,.46+.54*rain_level,1.-exp(-dt*(.31 if rain_level>.68 else .057)))
+	drops.amount_ratio=rain_level*rain_budget
+	moon.light_energy=((1.86-.65*pressure) if dusk else (1.23 if daylight else 1.49))+energy*3.71
 	if !is_equal_approx(energy,last_energy):
 		sky_mat.set_shader_parameter("flash",energy)
 		last_energy=energy
-	rainfall.direction=Vector3(.32+.16*sin(.77*time)+.1*sin(1.37*time),-1.,-.12)
+	rainfall.direction=Vector3(gust,-1.,-.12)
 	if delay>0:
 		delay-=dt
 		return delay<=0

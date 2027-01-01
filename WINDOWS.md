@@ -6,7 +6,7 @@ LastTram-Shotgun.exe is the standalone 7.2.0 build. Its SHA-256 is 8cd36ec45ecc9
 
 A new run starts with the shotgun. Press 3 to equip it on a resumed run. Fire once per click. R tops up the six-round tube one shell at a time. Left click during reload finishes the current insertion and returns to a firing grip. Click again to fire. From empty, the gun also cycles the pump. The wheel cycles all available slots.
 
-Use 1 for AKM Auto, 2 for the Mark 23 and 4 for the scoped Carbine. Hold right mouse to aim, left mouse to shoot, R to reload and I to inspect. Switching is locked during magazine transfer. F8 shows renderer statistics.
+Use 1 for the AK-47, 2 for the Mark 23 and 4 for the scoped Carbine. Hold right mouse to aim, left mouse to shoot, R to reload and I to inspect. Switching is locked during magazine transfer. F8 shows renderer statistics.
 
 ## Assets and playback
 
@@ -102,3 +102,15 @@ For a headless field test, use an isolated profile with cached blocks or the ful
 ## 7.2.7 • Shoulder framing
 
 The source track remains intact. A per-grip correction reduces pitch and vertical travel during the second strike so the cut ends of first-person sleeves stay outside the lens. The cross-body hit is raised slightly. Timing, both strike traces, reach, damage and voice cues stay unchanged.
+
+## 7.2.8 • AK-47, weapon handling and afternoon storm
+
+Slot 1 uses the AK-47 credited in desktop/production/Credits.txt. The old action rig still supplies timing and hand poses. Its rifle is removed at mount. The new rifle keeps four meshes, 22,968 vertices, 24,713 triangles, five joints, two materials and six 4096 × 4096 maps. Both magazine surfaces follow the same palm, pouch and socket events as before. The Mark 23 uses the shotgun glove mesh with its own wrist and finger motion. The shared viewmodel root controls the draw, holster and sight transitions. Per-weapon offsets in src/handling.gd align the hip line and lower the shotgun during shell insertion.
+
+To prepare a private development checkout, run `python qa/prepare_ak.py /path/to/ak-47.glb desktop/production/ak47.glb updates/desktop72/assets`. The selection retains the original rifle buffer bytes. The separate outfit and camera branches stay in the source file. The signed patch pins SHA-256 for each of the seven blocks and the assembled file. First launch downloads 80,568,892 bytes for the rifle. A missing or corrupt block disables slot 1 until a successful online restart. Slot 4 has its own independent cache. In an empty offline profile the pistol and shotgun remain usable and saves selecting either missing weapon resume on the shotgun.
+
+To ship a new standalone with both optional weapons already installed, prepare the regular patch as above, then run `python qa/standalone728.py desktop /path/to/LastTram-7.2.8-Win64.exe`. This builds in a temporary directory, skips patches through serial 8 and accepts subsequent signed updates on the 7.2 channel. Continue to generate cumulative updates against the archived 7.2.0 base.
+
+Lighting now offers Storm / Late PM as well as Night and Overcast. Existing preferences take precedence. Rain intensity and gusts drive surface wetness, pavement ripple density and fire movement. Screen reflections, SSAO, SDFGI and SSIL are tiered. The GTX 970 preset uses two directional splits to 21 m, planar reflections at 320 pixels wide, distance fog, four active ragdolls, a smaller particle budget and adaptive world scale. A sustained slow GPU reduces scale as far as 70%, with hysteresis before recovery to 100%. The viewmodel stays native. Choose TAA or FSR 2 in Forward+. F8 reports measured main and viewmodel viewport rendering times, frame time, scale and renderer memory. Unavailable GPU timings show N/A. These are diagnostics, not a 60 FPS guarantee.
+
+Run qa/loadout80.gd and qa/field77.gd with -- qa on a full project or the base with PATCH and a populated cache. Run qa/offline77.gd with an empty isolated cache. For in-engine captures use qa/show80.gd with a writable absolute SHOTS directory ending in a slash. qa/profile80.gd samples the same checkpoint at High and GTX 970. Set OLD=1 for the prior High build.

@@ -14,12 +14,12 @@ func go():
 		for i in 35:
 			a.update(1./60.,Vector2.ZERO,false)
 			a.animate(0.)
-		if a.slot!=mini(slot,2) or !a.view.visible:quit(1);return
+		if a.slot!=[2,1,2,2][slot] or !a.view.visible:quit(1);return
 		print("PASS offline ",slot)
 	var d=g.files.record(g)
 	d.weapon[0]=3
 	g.snapshot=d
 	g.start(true)
-	if a.slot!=0 or !a.akm.visible:quit(1);return
+	if a.slot!=2 or !a.shotgun.visible:quit(1);return
 	print("PASS offline fallback")
 	g.shutdown()
