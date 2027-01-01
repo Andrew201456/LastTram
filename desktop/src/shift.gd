@@ -939,6 +939,7 @@ func _physics_process(dt):
 		if p[1]<=0.:
 			p[0].queue_free()
 			particles.remove_at(i)
+var last_view=Vector3.ZERO
 func _process(dt):
 	if quitting:return
 	display.queue_redraw()
@@ -961,6 +962,17 @@ func _process(dt):
 			if z.in_view(frustum,slope):z.present(alpha)
 		if trap.z and trap.phase!=trap.DORMANT:trap.z.present(alpha)
 	if weather.update(dt,eye,!files.opts.Lightning):play("thunder",-7,randf_range(.86,1.06))
+	var facing=-eye.global_basis.z
+	var shutter=Vector2.ZERO
+	if mode=="Street" and files.opts.Graphics in [2,3,4] and files.opts["Camera sway"] and arms.weight<.2 and dt>.0001 and dt<.085:
+		var turn=eye.global_basis.transposed()*last_view
+		var vel=Vector2(turn.x,-turn.y)/dt
+		var speed=vel.length()
+		if speed>2.65 and speed<24. and turn.z<-.75:
+			shutter=vel.normalized()*Vector2(.0016,.00284)*smoothstep(2.65,7.8,speed)
+	last_view=facing
+	edge.material.set_shader_parameter("shutter",shutter)
+	weather.meter(dt,eye,wind_mix,street.fires)
 	street.rain(weather.wetness,weather.gust,weather.rain_level)
 	if !stage.is_empty() and mode in ["Terminal","Confirm"]:
 		dread.menu(self,dt)

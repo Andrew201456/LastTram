@@ -41,7 +41,9 @@ void vertex(){
 void fragment(){
  vec2 p=position.xz;
  vec3 eye=CAMERA_POSITION_WORLD-position;
- float near_detail=1.-smoothstep(4.,13.,length(eye));
+ float view_dist=length(eye);
+ float near_detail=1.-smoothstep(4.,13.,view_dist);
+ float far_filter=smoothstep(6.,36.,view_dist);
  float height=bed(p);
  vec2 grad=vec2(bed(p+vec2(.125,0.))-bed(p-vec2(.125,0.)),bed(p+vec2(0.,.125))-bed(p-vec2(0.,.125)))*.244;
  vec2 uv=p/3.18;
@@ -87,23 +89,44 @@ void fragment(){
   waves=ripple(p*2.13,TIME*1.72);
   if(detailed) waves+=ripple(p.yx*3.49+.3,TIME*2.21).yx*.64;
  }
- vec2 slope=-shape*mix(.77,.048,pool)+waves*.093*pool*near_detail+vec2(.02,-.018)*(grit(p*19.+TIME*2.)-.5)*near_detail;
+ // Attenuate subpixel slopes as the projected footprint widens.
+ float variance=clamp(dot(fwidth(shape),fwidth(shape)),0.,1.);
+ vec2 slope=-shape*mix(.68,.064,pool)*(1.-.55*far_filter);
+ slope+=waves*.079*pool*near_detail+vec2(.016,-.015)*(grit(p*18.+TIME*1.35)-.5)*near_detail;
+ slope+=vec2(.012,-.015)*(grit(p*vec2(4.,14.)-TIME*.78)-.5)*pool;
  vec3 local_normal=normalize(vec3(slope.x,1.,-slope.y)-vec3(grad.x,0.,grad.y)*(1.-pool));
  NORMAL=normalize(mat3(VIEW_MATRIX)*local_normal);
  ALBEDO=stone*(1.-pool*.39)*(.52+.47*grit(p*.58))*(1.-.22*tracks);
  float damp=clamp(moisture*(.6+.5*grain+.2*tyre),.0,1.);
- ROUGHNESS=mix(.29+packed.g*.48-.19*damp,.097+.045*(1.-grain),pool);
+ float mud=smoothstep(.43,.88,breaks)*smoothstep(.44,.69,grit(p*2.7));
+ float glaze=smoothstep(.53,.82,damp+.1*tyre-.14*mud);
+ ROUGHNESS=mix(.345+packed.g*.43-.19*damp-.063*glaze,.116+.068*(1.-grain),pool);
+ ROUGHNESS=min(.9,sqrt(ROUGHNESS*ROUGHNESS+.074*variance*(1.-pool)+.026*far_filter));
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.69,.57,.45),.63*mud);
+ // The actual rail centrelines are +-1.71m plus or minus .76m.
+ float flange=abs(abs(abs(p.x)-1.71)-.76);
+ float seam=1.-smoothstep(.086,.181,flange+.04*(grain-.5));
+ float residue=1.-smoothstep(.1,.38,flange);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.87,.64,.49),residue*(.29+.48*grain));
+ ALBEDO*=1.-seam*.53;
+ float curb=(1.-smoothstep(.0,.84,abs(abs(p.x)-8.98)))*smoothstep(5.4,6.1,abs(p.y+12.));
+ ALBEDO*=1.-.41*curb;
  ALBEDO*=1.-.19*damp;
- SPECULAR=.41+.11*pool;
- AO=packed.r*(1.-.24*(1.-grain)*tarmac);
+ SPECULAR=.335+.119*pool;
+ AO=packed.r*(1.-.24*(1.-grain)*tarmac)*(1.-seam*.68)*(1.-curb*.52);
  if(reflecting){
   vec4 q=reflected_camera*vec4(position.x,0.,position.z,1.);
   vec2 tc=q.xy/max(q.w,.001)*vec2(.5,-.5)+.5;
-  tc+=vec2(slope.x,slope.y)*vec2(.089,.12);
+  tc+=vec2(slope.x,slope.y)*vec2(.056,.097);
   float edge=min(min(tc.x,1.-tc.x),min(tc.y,1.-tc.y));
   float fresnel=pow(1.-clamp(dot(normalize(eye),local_normal),0.,1.),3.);
-  float film=pool*smoothstep(.002,.045,edge)*(.22+.46*fresnel)*step(.1,q.w);
+  float film=(pool+.082*glaze*(1.-pool))*smoothstep(.002,.046,edge)*(.3+.495*fresnel)*step(.1,q.w);
   vec3 city=texture(reflection,tc).rgb;
+  if(detailed && film>.055) {
+   vec2 spread=vec2(.00039,.0027+.0049*grain)*(.43+.57*fresnel);
+   city=city*.54+.23*(texture(reflection,tc+spread).rgb+texture(reflection,tc-spread).rgb);
+  }
+  city*=vec3(.96,.982,1.)*(1.-seam*.72);
   ALBEDO*=1.-film*.78;
   SPECULAR*=1.-film*.9;
   EMISSION=city*film;

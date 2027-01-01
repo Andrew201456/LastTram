@@ -1,6 +1,7 @@
 extends RefCounted
 const Form=preload("res://src/foundry.gd")
 var cache={}
+var footings={}
 func prop(parent,key,x,y,z,yaw=0.,size=1.):
 	if !cache.has(key):cache[key]=load("res://models/"+key+".glb")
 	var item=cache[key].instantiate()
@@ -8,6 +9,8 @@ func prop(parent,key,x,y,z,yaw=0.,size=1.):
 	item.position=Vector3(x,y,z)
 	item.rotation.y=yaw
 	item.scale*=size
+	var footprint=AABB()
+	var valid=false
 	for m in item.find_children("*","MeshInstance3D",true,false):
 		m.visibility_range_end=41 if key in ["concrete_road_barrier_02","utility_box_01","wheelchair_01"] else 26
 		m.visibility_range_end_margin=3.5
@@ -28,6 +31,24 @@ func prop(parent,key,x,y,z,yaw=0.,size=1.):
 			m.visibility_range_end=44.
 			m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.gi_mode=GeometryInstance3D.GI_MODE_STATIC
+		if key in ["trashbag","rusted_wheel_rim_01","cardboard_box_01","cement_bag","planter_box_02","metal_trash_can","fire_hydrant","shrub_02","power_box_01","wheelchair_01","concrete_road_barrier_02","painted_wooden_bench","utility_box_01","street_lamp_02","jacaranda_tree"] and y<.1:
+			var local_box=(item.global_transform.affine_inverse()*m.global_transform)*m.get_aabb()
+			footprint=local_box if !valid else footprint.merge(local_box)
+			valid=true
+			if key in ["trashbag","rusted_wheel_rim_01","cardboard_box_01","cement_bag","fire_hydrant"]:
+				m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if valid:
+		var extents=footprint.size*size
+		var point=item.transform*footprint.get_center()
+		if key in ["street_lamp_02","jacaranda_tree"]:
+			point=item.position
+			extents=Vector3.ONE*.86
+		point.y=.074 if absf(x)>9. and (z<-18. or z>-6.) else .016
+		var width=clampf(extents.x*1.52+.17,.33,4.)
+		var depth=clampf(extents.z*1.52+.17,.33,4.)
+		var cell=Vector2i(floori(x/17.),floori(z/20.))
+		if !footings.has(cell):footings[cell]=[]
+		footings[cell].append(Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3(width,1.,depth)),point))
 func furnish(street):
 	# A broken transfer point at the first vehicle, and the abandoned clinic exit.
 	for r in [
@@ -57,6 +78,13 @@ func furnish(street):
 		prop(street,r[0],r[1],r[2],r[3],r[4],r[5] if r.size()==6 else 1.)
 	metalwork(street)
 	gardens(street)
+	var shadow=PlaneMesh.new()
+	shadow.size=Vector2.ONE
+	shadow.material=ShaderMaterial.new()
+	shadow.material.shader=preload("res://fx/footprint.gdshader")
+	shadow.material.set_shader_parameter("prop",true)
+	for batch in footings.values():preload("res://src/strewn.gd").batch(street,shadow,batch,27.,false)
+	footings.clear()
 func gardens(street):
 	var dice=RandomNumberGenerator.new()
 	dice.seed=8824

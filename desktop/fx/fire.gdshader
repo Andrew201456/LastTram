@@ -15,8 +15,8 @@ void fragment(){
  if(smoke){
   x.x-=(.32+draft*.73)*h+.105*h*sin(6.4*h-t*.86);
   float w=fnoise(x*vec2(2.7,4.6)-vec2(t*.06,t*.32));
-  float a=(1.-smoothstep(.26,1.,abs(x.x)+.43*(1.-w)))*smoothstep(0.,.1,h)*(1.-smoothstep(.43,1.,h));
-  ALBEDO=mix(vec3(.15,.062,.025),vec3(.021,.024,.031),smoothstep(.0,.31,h))*(.6+w);
+  float a=(1.-smoothstep(.26,1.,abs(x.x)+.43*(1.-w)))*(1.-smoothstep(.73,1.,abs(2.*UV.x-1.)))*smoothstep(0.,.1,h)*(1.-smoothstep(.43,1.,h));
+  ALBEDO=mix(vec3(.32,.107,.026),vec3(.047,.051,.056),smoothstep(.0,.31,h))*(.6+w);
   ALPHA=a*smoothstep(.22,.62,w)*.78;
  }else{
   x.x-=(draft-.27)*h+.063*sin(t*4.1-9.*h)*h;
@@ -28,7 +28,8 @@ void fragment(){
   float hot=clamp(w*1.32+.296-d,.0,1.);
   vec3 c=mix(vec3(1.,.026,.001),vec3(1.,.245,.016),smoothstep(.08,.38,hot));
   c=mix(c,vec3(1.,.81,.36),smoothstep(.37,.73,hot));
-  ALBEDO=c*(1.38+hot*3.25);
-  ALPHA=smoothstep(.0,.275,hot)*smoothstep(0.,.09,h)*(1.-smoothstep(.83,1.,h));
+  float veil=(1.-smoothstep(.14,.97,abs(x.x)))*(1.-smoothstep(.08,.75,h));
+  ALBEDO=c*(1.19+hot*3.95)+vec3(.245,.046,.006)*veil;
+  ALPHA=(.88*smoothstep(.0,.275,hot)+.12*veil)*smoothstep(0.,.105,h)*(1.-smoothstep(.71,1.,h))*(1.-smoothstep(.74,.99,abs(2.*UV.x-1.)));
  }
 }

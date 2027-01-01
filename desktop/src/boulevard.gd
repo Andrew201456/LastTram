@@ -90,7 +90,7 @@ func build():
 		beacon.position=Vector3(8.7,6.6,z)
 		beacon.spot_angle=23.
 		beacon.spot_range=23.
-		beacon.light_energy=11.4
+		beacon.light_energy=9.4
 		beacon.light_color=Color("acdfff")
 		beacon.light_volumetric_fog_energy=2.46
 		beacon.distance_fade_enabled=true
@@ -439,7 +439,8 @@ func rain(wet,gust,intensity):
 	for material in fronts:material.set_shader_parameter("draft",gust)
 func burn(p,size):
 	var source=light(p+Vector3.UP*.94,"ff641c",14.*size,7.3*size)
-	source.light_volumetric_fog_energy=2.1
+	source.light_volumetric_fog_energy=1.81
+	source.light_specular=.67
 	fires.append(source)
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		var plume=FogVolume.new()
@@ -465,7 +466,7 @@ func burn(p,size):
 		m.set_shader_parameter("smoke",smoke)
 		fronts.append(m)
 		panel.material_override=m
-		panel.position=p+Vector3((i-1)*.39*size,panel.mesh.size.y*.5-.35,(i-1)*.28)
+		panel.position=p+Vector3((i-1)*.29*size,panel.mesh.size.y*.5-.19,(i-1)*.24)
 		panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		panel.extra_cull_margin=6.
 		add_child(panel)
@@ -672,7 +673,7 @@ func tick(dt,list):
 	var i=0
 	for l in fires:
 		i+=1
-		l.light_energy=14.8+2.9*sin(14*rngtime+i*4.)+2.1*sin(23*rngtime+i)+.93*sin(6.7*rngtime+i*3.)
+		l.light_energy=15.3+2.9*sin(14*rngtime+i*4.)+2.1*sin(23*rngtime+i)+.93*sin(6.7*rngtime+i*3.)
 
 func battlefield():
 	var kit=Form.new()

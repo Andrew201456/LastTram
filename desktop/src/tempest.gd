@@ -23,43 +23,80 @@ var gust=.34
 var rain_level=.81
 var rain_budget=1.
 var mist=false
+var bounce=DirectionalLight3D.new()
+var exposure=1.
+var adaptation=1.
+var iris=1.
+var fill_tint=Color.WHITE
+var rim_tint=Color.WHITE
+var warm_glow=.0
 func lighting(day,afternoon=false):
-	dusk=afternoon
-	sky_mat.set_shader_parameter("dusk",dusk)
+	dusk=day and afternoon
 	daylight=day
-	sky_mat.set_shader_parameter("daylight",day)
-	moon.rotation_degrees=Vector3(-43,151,0) if day else Vector3(-36,146,0)
-	moon.light_color=Color("fff6e8" if day else "b1d6ff")
-	world.fog_light_color=Color("acb7b7" if day else "69879f")
-	world.fog_light_energy=.79 if day else .58
-	moon.light_specular=.28 if day else .85
-	world.tonemap_exposure=(.89 if strong else .82) if day else (.98 if strong else .92)
-	world.ambient_light_color=Color("a8b1b2" if day else "90adcf")
-	world.ambient_light_energy=(.72 if strong else .61) if day else (.66 if strong else .63)
-	world.fog_density=(.0053 if day else night.fog_density) if strong and world.volumetric_fog_enabled else (.012 if day else .014)
-	world.ambient_light_sky_contribution=.32
-	world.fog_sun_scatter=.028
-	if dusk:
-		moon.rotation_degrees=Vector3(-19.,163.,0.)
-		moon.light_color=Color("ffdaaf")
-		moon.light_specular=.54
-		world.ambient_light_color=Color("a7bdd3")
-		world.ambient_light_energy=.81 if strong else .74
-		world.ambient_light_sky_contribution=.41
-		world.fog_light_color=Color("859bb3")
-		world.fog_light_energy=.735
-		world.fog_sun_scatter=.046
-		world.fog_density=.0038 if mist else .0086
-		world.tonemap_exposure=.994 if strong else .872
-	if !day:
-		world.ambient_light_color=night.ambient_light_color
-		world.ambient_light_sky_contribution=night.ambient_light_sky_contribution
-		world.ambient_light_energy=night.ambient_light_energy
-		world.fog_light_color=night.fog_light_color
-		world.fog_light_energy=night.fog_light_energy
-		world.tonemap_exposure=night.tonemap_exposure if strong else 1.03
-	if strong:world.volumetric_fog_albedo=Color("dad8c9" if day else "b3c1d9")
-	if strong and !day:world.volumetric_fog_albedo=night.volumetric_fog_albedo
+	var mode=2 if dusk else (1 if day else 0)
+	sky_mat.set_shader_parameter("dusk",dusk)
+	sky_mat.set_shader_parameter("daylight",daylight)
+	moon.rotation_degrees=[Vector3(-32.,149.,0.),Vector3(-41.,151.,0.),Vector3(-18.5,165.,0.)][mode]
+	moon.light_color=[Color("b1cdf7"),Color("ffefdd"),Color("ffd19a")][mode]
+	sky_mat.set_shader_parameter("key_dir",moon.basis.z)
+	moon.light_specular=[.28,.19,.32][mode]
+	moon.shadow_opacity=[.84,.71,.86][mode]
+	bounce.light_color=[Color("b8cce3"),Color("d4dcdc"),Color("e4cbb1")][mode]
+	bounce.light_energy=[.52,.68,.77][mode]
+	bounce.light_specular=.14
+	world.ambient_light_color=[Color("819aba"),Color("c2cacc"),Color("abbfd3")][mode]
+	world.ambient_light_energy=([.66,.68,.77] if strong else [.61,.57,.694])[mode]
+	world.ambient_light_sky_contribution=[.36,.52,.46][mode]
+	world.fog_light_color=[Color("647e9c"),Color("b7c5c7"),Color("95abbd")][mode]
+	world.fog_light_energy=[.56,.79,.79][mode]
+	world.fog_sun_scatter=[.034,.068,.071][mode]
+	world.fog_density=([.0045,.0044,.0036] if mist else [.012,.0103,.0089])[mode]
+	world.fog_height=.74
+	world.fog_height_density=.27 if dusk else .22
+	world.fog_sky_affect=.135
+	world.tonemap_mode=Environment.TONE_MAPPER_ACES
+	world.tonemap_white=5.8
+	exposure=([1.028,.938,1.016] if strong else [.967,.853,.918])[mode]
+	world.tonemap_exposure=exposure*iris
+	world.adjustment_enabled=true
+	world.adjustment_brightness=1.013
+	world.adjustment_contrast=1.047
+	world.adjustment_saturation=[.872,.862,.891][mode]
+	fill_tint=[Color("a7bfdd"),Color("cedde8"),Color("c2d7ee")][mode]
+	rim_tint=[Color("f1b484"),Color("f7dfc8"),Color("ffbe82")][mode]
+	if strong:
+		world.volumetric_fog_albedo=[Color("95aac3"),Color("cfd8da"),Color("ddd5c9")][mode]
+		world.volumetric_fog_density=[.0074,.006,.0072][mode]
+		world.volumetric_fog_anisotropy=.53 if dusk else .38
+		world.glow_intensity=.32 if day else .42
+		world.glow_hdr_threshold=1.23
+		world.glow_bloom=.012
+		world.ssao_radius=.68
+		world.ssao_intensity=1.75
+		world.ssao_light_affect=.21
+		world.ssao_ao_channel_affect=.32
+# Meter using known scene emitters and the existing overhead shelter ray.
+# Short flashes are deliberately excluded to preserve transient contrast.
+func meter(dt,cam,cover,fires):
+	var p=cam.global_position
+	var front=-cam.global_basis.z
+	var heat=0.
+	var bright=0.
+	for light in fires:
+		var vec=light.global_position-p
+		var d2=vec.length_squared()
+		if d2>180.:continue
+		var lum=light.light_energy/(14.+d2*1.82)
+		heat+=lum
+		bright+=lum*smoothstep(.38,.93,front.dot(vec.normalized()))
+	warm_glow=lerpf(warm_glow,minf(heat,1.),1.-exp(-dt*5.2))
+	var sky=smoothstep(-.06,.7,front.y)*(.24 if daylight else .12)
+	var ev=(1.-cover)*.41-sky-clampf(bright*.49,0.,.38)
+	var target=pow(2.,ev)
+	adaptation=lerpf(adaptation,target,1.-exp(-dt*(1.49 if target>adaptation else 3.34)))
+	if absf(iris-adaptation)>.001:
+		iris=adaptation
+		world.tonemap_exposure=exposure*iris
 func wind(cam,velocity,shelter,dive):
 	streaks.visible=shelter>.5 and splash.emitting
 	if !streaks.visible:return
@@ -78,15 +115,16 @@ func setup(cam):
 	cam.environment=world
 	if strong:
 		cam.attributes=lens
-		lens.dof_blur_far_distance=5.
+		lens.dof_blur_far_distance=7.5
 		lens.dof_blur_far_transition=19.
-		lens.dof_blur_amount=.095
+		lens.dof_blur_amount=.055
 	world.background_mode=Environment.BG_SKY
 	world.sky=Sky.new()
 	sky_mat.shader=preload("res://fx/front.gdshader")
 	sky_mat.set_shader_parameter("clouds",preload("res://pbr/kloppenheim_07_puresky.hdr"))
 	world.sky.sky_material=sky_mat
 	world.sky.radiance_size=Sky.RADIANCE_SIZE_256
+	world.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	world.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	world.ambient_light_color=Color("90adcf")
 	world.ambient_light_sky_contribution=.31
@@ -142,7 +180,6 @@ func setup(cam):
 	moon.shadow_bias=.046
 	moon.shadow_normal_bias=.97
 	# Broad fill from the city behind the player keeps faces legible against burning wrecks.
-	var bounce=DirectionalLight3D.new()
 	bounce.rotation_degrees=Vector3(-24,16,0)
 	bounce.light_color=Color("f1e2d4")
 	bounce.light_energy=1.09
@@ -211,16 +248,16 @@ func quality(n,budget=false):
 		world.volumetric_fog_enabled=mist
 		world.volumetric_fog_anisotropy=.34
 		world.glow_enabled=n>=1 and !budget
-		world.ssao_detail=.51
+		world.ssao_detail=.62
 		world.ssao_sharpness=.76
 		world.ssr_enabled=n>=1 and !budget
 		world.ssao_enabled=n>=2
 		high=n>=2
 		world.ssil_enabled=n==4
 		world.ssil_radius=2.65
-		world.ssil_intensity=1.35
+		world.ssil_intensity=.78
 		world.sdfgi_cascades=4
-		world.sdfgi_energy=.82
+		world.sdfgi_energy=.73
 		world.sdfgi_use_occlusion=true
 		world.sdfgi_min_cell_size=.22 if n==4 else .32
 		world.sdfgi_enabled=n>=3
@@ -231,15 +268,17 @@ func quality(n,budget=false):
 		world.tonemap_exposure=.92
 	moon.shadow_enabled=n>=1
 	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if n>=3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	moon.shadow_normal_bias=.58
-	moon.directional_shadow_split_1=.095
+	moon.shadow_normal_bias=.445
+	moon.shadow_bias=.027
+	moon.shadow_blur=1.85 if n>=2 else 1.33
+	moon.directional_shadow_split_1=.098 if n>=3 else .11
 	moon.directional_shadow_split_2=.26
 	moon.directional_shadow_split_3=.54
 	var desired=[16,115,187,226,274][n]
 	if streaks.amount!=desired:streaks.amount=desired
 	streaks.emitting=n>=1
 	moon.directional_shadow_max_distance=21. if budget else [16,23,30,40,54][n]
-	moon.light_angular_distance=.32 if strong and n>=2 else .0
+	moon.light_angular_distance=.47 if strong and n>=2 else .0
 	splash.emitting=n>=1
 	splash.amount_ratio=[0.,.35,.8,1.,1.][n]
 	rain_budget=[.212,.415,.634,.781,1.][n]
@@ -263,7 +302,7 @@ func update(dt,cam,reduce):
 	rain_level=.36+.64*pressure
 	wetness=lerpf(wetness,.46+.54*rain_level,1.-exp(-dt*(.31 if rain_level>.68 else .057)))
 	drops.amount_ratio=rain_level*rain_budget
-	moon.light_energy=((1.86-.65*pressure) if dusk else (1.23 if daylight else 1.49))+energy*3.71
+	moon.light_energy=((1.84-.68*pressure) if dusk else (1.12-.27*pressure if daylight else .64))+energy*3.71
 	if !is_equal_approx(energy,last_energy):
 		sky_mat.set_shader_parameter("flash",energy)
 		last_energy=energy

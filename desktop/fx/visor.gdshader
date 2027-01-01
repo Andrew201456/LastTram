@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+uniform vec2 shutter=vec2(0.);
 uniform float timecode=0.;
 uniform float wet=0.;
 uniform vec2 epicentre;
@@ -40,6 +41,11 @@ void fragment(){
   q+=shock*wave*wave_power*.018;
  }
  vec3 scene=texture(lens,q).rgb;
+ // Short camera shutter at the periphery only. Reticle and HUD are drawn later.
+ if(dot(shutter,shutter)>.00000001 && edge>.19){
+  vec2 step_uv=shutter*smoothstep(.19,.62,edge);
+  scene=scene*.52+.24*(texture(lens,q-step_uv).rgb+texture(lens,q+step_uv).rgb);
+ }
  float ink=randf(floor(FRAGCOORD.xy*.83)+fract(timecode*24.))*.007;
  float dir=max(.0,dot(normalize(uv+.00001),side));
  float stress=hurt*smoothstep(.16,.67,edge)*(.37+dir*dir*.92);

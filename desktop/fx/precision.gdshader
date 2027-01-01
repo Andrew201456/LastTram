@@ -96,6 +96,20 @@ void fragment(){
   c=mix(c,vec3(.105,.058,.032)*(.15+rust.r),grime*.61);
   c*=1.-scorch*.87;
   rough+=scorch*.35;
+  float flow=smoothstep(.52,.92,grit(p*vec2(84.,4.7)))*(.9-.7*n.y);
+  float lacquer=(1.-scorch)*smoothstep(.27,.79,local.y);
+  rough=mix(rough,.185+.1*dev,flow*lacquer);
+  c*=1.-flow*.21;
+  if(k>.803 && k<.839){
+   CLEARCOAT=.69*lacquer;
+   CLEARCOAT_ROUGHNESS=.22+.24*grime;
+   metal*=.47;
+  }
+  if(k>=.22 && k<.32){
+   metal=.17;
+   bump*=.086;
+   rough=.12+.158*flow+.21*scorch;
+  }
  }
  if(!vehicle){
   float fiber=grit(UV*1380.);
@@ -137,5 +151,8 @@ void fragment(){
  AO=.44+.56*packed_orm.r;
  METALLIC=metal;
  ROUGHNESS=clamp(rough-wet*.26,.08,.92);
- NORMAL=normalize(NORMAL+vec3(bump,0.)*(.46+.76*wet));
+ vec3 axis=n.x>.65?vec3(0.,bump.y,bump.x):(n.y>.65?vec3(bump.x,0.,bump.y):vec3(bump,0.));
+ vec3 slope=mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*axis;
+ slope-=dot(slope,NORMAL)*NORMAL;
+ NORMAL=normalize(NORMAL+slope*(.44+.66*wet));
 }

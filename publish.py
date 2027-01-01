@@ -22,11 +22,21 @@ assert (out/'base.sha256').read_text().split()[0]==hashlib.sha256(a.base.read_by
 with tempfile.TemporaryDirectory() as work:
     package=Path(work)/'build.pck'
     assets=a.project.resolve()/'production'
-    for name in ('pxl.glb','oscar.glb'):
+    for name in ('pxl.glb','oscar.glb','mark_23__animated_free.glb'):
         raw=(assets/name).read_bytes()
         assert hashlib.sha256(raw).hexdigest() in (assets/'Credits.txt').read_text()
         (assets/(name+'.gz')).write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
-    subprocess.run(['godot','--headless','--path',a.project.resolve(),'--export-patch','Windows Desktop',str(package),'--patches',str(a.base.resolve())],check=True)
+    # Export an unmodified pistol as a gzip stream, just like the two rigs.
+    # Preserve the preset and raw GLB for independent standalone builds.
+    preset=a.project.resolve()/'export_presets.cfg'
+    saved=preset.read_bytes()
+    try:
+        assert b'exclude_filter="production/ak47.glb,' in saved
+        preset.write_bytes(saved.replace(b'exclude_filter="production/ak47.glb,',b'exclude_filter="production/mark_23__animated_free.glb,production/ak47.glb,',1))
+        subprocess.run(['godot','--headless','--path',a.project.resolve(),'--export-patch','Windows Desktop',str(package),'--patches',str(a.base.resolve())],check=True)
+    finally:
+        preset.write_bytes(saved)
+        (assets/'mark_23__animated_free.glb.gz').unlink(missing_ok=True)
     data=package.read_bytes()
 assert data.startswith(b'GDPC') and 32<len(data)<100*1024*1024
 sha=hashlib.sha256(data).hexdigest()

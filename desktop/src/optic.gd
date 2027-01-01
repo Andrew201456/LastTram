@@ -5,6 +5,7 @@ var rain_finish=ShaderMaterial.new()
 var surfaces=[]
 var drops_active=false
 var rain=.55
+var softbox=[]
 var game
 func wet_surfaces(enable):
 	if drops_active==enable:return
@@ -44,14 +45,10 @@ func setup(g):
 	env.ambient_light_energy=.75
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure=.94
-	env.sky=Sky.new()
-	var studio=ProceduralSkyMaterial.new()
-	studio.sky_top_color=Color("8399ad")
-	studio.sky_horizon_color=Color("94a3b1")
-	studio.ground_horizon_color=Color("737b82")
-	studio.ground_bottom_color=Color("454d56")
-	env.sky.sky_material=studio
-	env.sky.radiance_size=Sky.RADIANCE_SIZE_64
+	# Sample the same prefiltered environment behind the transparent weapon pass.
+	env.sky=g.weather.world.sky
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution=.32
 	for side in [-1,1]:
 		var soft=OmniLight3D.new()
 		soft.light_cull_mask=2
@@ -63,6 +60,7 @@ func setup(g):
 		soft.light_volumetric_fog_energy=0.
 		soft.position=Vector3(.63*side,.61,-.41 if side<0 else -.82)
 		g.eye.add_child(soft)
+		softbox.append(soft)
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	lens.environment=env
 	texture=target.get_texture()
@@ -76,6 +74,16 @@ func _process(_dt):
 	if drops_active:
 		rain=lerpf(rain,game.weather.wetness*game.wind_mix,1.-exp(-_dt*.62))
 		rain_finish.set_shader_parameter("coverage",rain)
+	var sky=game.weather
+	var heat=sky.warm_glow
 	var tuning=game.arms.tune
+	var night=!sky.daylight
+	lens.environment.ambient_light_color=sky.fill_tint
+	lens.environment.ambient_light_energy=(.74 if night else .76)*(.87+.13*game.wind_mix)
+	lens.environment.tonemap_exposure=(.963 if night else .985)*lerpf(1.,sky.iris,.57)
+	softbox[0].light_color=sky.fill_tint
+	softbox[0].light_energy=(1.34 if night else 1.57)*tuning.fill_strength
+	softbox[1].light_color=sky.rim_tint.lerp(Color("ff7628"),heat)
+	softbox[1].light_energy=((.46 if night else .81)+heat*1.97)*tuning.fill_strength
 	lens.fov=lerpf(tuning.fov,tuning.aim_fov,game.arms.weight)
 	lens.global_transform=game.eye.global_transform
